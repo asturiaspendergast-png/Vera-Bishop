@@ -79,13 +79,14 @@ vera_bishop/
 │   ├── ingest.py             a text folder into her codex, with caps and a dry run
 │   ├── qaz_probe.py          the QAZ builtin, a resolved citation, and the refusals
 │   ├── codex_probe.py        concept expansion A/B, claim graph, artifact policy
+│   ├── mirror_check.py       is the split repo's copy still this package? check, or --apply
 │   ├── wiring_probe.py       the three wired engines, the summary, and a restart
 │   ├── extend_rig.py         adds jaw/eye/brow/lip/finger bones; proves the bind
 │   ├── verify_godot_rig.py   scene + rig contract, checked without Godot
 │   └── godot_live_check.py   runs the real scene headless and reads the bones back
 │
 ├── vendor/veracodex/         Tom's Codex Möbius 0.3.0, MIT-licensed; reader kept local
-└── tests/                    539 tests, 5 skipped
+└── tests/                    545 tests, 5 skipped
 ```
 
 ## One tick, in order

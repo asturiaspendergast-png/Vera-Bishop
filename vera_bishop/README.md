@@ -13,11 +13,21 @@ python -m vera_bishop.leaves.terminal_demo --ticks 20  # watch her think
 python -m vera_bishop.leaves.stitchrip                 # talk to her in StitchRIP
 python -m vera_bishop.limbs.godot_server --ticks 300   # drive the Godot avatar
 python -m vera_bishop.tools.godot_live_check           # prove the avatar moved
-python -m unittest discover -s vera_bishop/tests -t .  # 490 tests, 5 skipped
+python -m unittest discover -s vera_bishop/tests -t .  # 545 tests, 5 skipped
+python -m vera_bishop.tools.mirror_check               # is split_repos/vera-bishop still a copy?
 
 The Godot project is `limbs/godot_project/` — open it in Godot 4.3+ and press
 Play. Start `godot_server` first: the bridge connects once, in `_ready`.
 ```
+
+`split_repos/vera-bishop` carries a copy of this package so the core can be
+worked on in its own repository. That copy is compared file by file with
+SHA-256 on every suite run (`tests/test_mirror.py`), ignoring only
+`__pycache__` and `*.pyc`. `python -m vera_bishop.tools.mirror_check` is
+read-only, exits 1, and names every differing, missing or extra path;
+`--apply` copies this package over the mirror and re-checks. A standalone
+checkout of the split repository has no workspace beside it, so the comparison
+skips there and states why.
 
 At the StitchRIP prompt: `vera status`, `vera tick 3`, `vera look`, `vera mood`,
 `qaz status`, `qaz next`, `qaz say TEXT`, `qaz done LESSON` — QAZ teaches from

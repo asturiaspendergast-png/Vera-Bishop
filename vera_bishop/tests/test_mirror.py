@@ -1,0 +1,96 @@
+"""Tests — the split repository's copy of this package.
+
+``split_repos/vera-bishop`` is a plain mirror, so "the two are identical" is a
+claim until something checks it. ``vera_bishop/tools/mirror_check.py`` is that
+check, and this module runs it in the normal suite: drift fails a test.
+
+A standalone checkout of the package has no ``split_repos/`` beside it, so the
+two mirror tests skip there and say why. They do not pass silently, and the
+comparison logic is still exercised by the temporary-tree tests below.
+"""
+from __future__ import annotations
+
+import tempfile
+import unittest
+from pathlib import Path
+
+from vera_bishop.tools import mirror_check
+
+
+def _write(root: Path, relative: str, text: str) -> Path:
+    path = root / relative
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
+class SplitMirrorTest(unittest.TestCase):
+    def test_the_mirror_matches_this_package(self):
+        report = mirror_check.check()
+        if not report.available:
+            self.skipTest(report.reason)
+        self.assertTrue(
+            report.clean,
+            "the split repository copy has drifted:\n"
+            + "\n".join(report.rows())
+            + "\nrun: python -m vera_bishop.tools.mirror_check --apply",
+        )
+
+    def test_the_check_compares_the_whole_package_not_a_sample(self):
+        report = mirror_check.check()
+        if not report.available:
+            self.skipTest(report.reason)
+        # A check that compares nothing reports clean for the wrong reason.
+        self.assertGreater(report.compared, 100)
+        self.assertEqual(report.compared, len(mirror_check.files_under(mirror_check.PACKAGE_ROOT)))
+
+
+class MirrorComparisonTest(unittest.TestCase):
+    """The detection logic, on trees small enough to state exactly."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.source = Path(self.tmp.name) / "source"
+        self.mirror = Path(self.tmp.name) / "mirror"
+        _write(self.source, "package/keep.py", "same\n")
+        _write(self.source, "package/edit.py", "new\n")
+        _write(self.source, "package/new.py", "added\n")
+        _write(self.mirror, "package/keep.py", "same\n")
+        _write(self.mirror, "package/edit.py", "old\n")
+        _write(self.mirror, "package/stale.py", "removed upstream\n")
+
+    def _compare(self):
+        return mirror_check.compare(self.source / "package", self.mirror / "package")
+
+    def test_it_names_every_differing_missing_and_extra_path(self):
+        report = self._compare()
+        self.assertTrue(report.available)
+        self.assertFalse(report.clean)
+        self.assertEqual(report.differing, ("edit.py",))
+        self.assertEqual(report.missing, ("new.py",))
+        self.assertEqual(report.extra, ("stale.py",))
+        self.assertIn("  differs   edit.py", report.rows())
+        self.assertEqual(report.compared, 3)
+
+    def test_ignored_artefacts_do_not_count_as_drift(self):
+        _write(self.mirror, "package/__pycache__/keep.cpython-312.pyc", "binary-ish\n")
+        _write(self.mirror, "package/stale.pyc", "binary-ish\n")
+        report = self._compare()
+        self.assertEqual(report.extra, ("stale.py",),
+                         "only .pyc and __pycache__ are ignored, nothing else")
+
+    def test_a_missing_mirror_is_unavailable_not_clean(self):
+        report = mirror_check.compare(self.source / "package", Path(self.tmp.name) / "absent")
+        self.assertFalse(report.available)
+        self.assertFalse(report.clean)
+        self.assertIn("no mirror checkout", report.reason)
+
+    def test_identical_trees_are_clean(self):
+        report = mirror_check.compare(self.source / "package", self.source / "package")
+        self.assertTrue(report.clean)
+        self.assertEqual(report.rows(), [])
+
+
+if __name__ == "__main__":
+    unittest.main()

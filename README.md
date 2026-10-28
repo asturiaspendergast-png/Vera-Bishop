@@ -19,12 +19,23 @@ python3 -m vera_bishop.leaves.headless --ticks 60 --json report.json
 
 ```bash
 python3 -m unittest discover -s vera_bishop/tests -t .
-# Ran 539 tests ... OK (skipped=64)
+# Ran 545 tests ... OK (skipped=66)
 ```
 
-This tree is now a byte-for-byte mirror of the workspace's `vera_bishop/`
-package — the same code, tests, docs and vendored engine (Codex Möbius 0.3.0).
-The 64 skips are material this repository deliberately does not carry:
+This tree is a byte-for-byte mirror of the workspace's `vera_bishop/` package —
+the same code, tests, docs and vendored engine (Codex Möbius 0.3.0). The mirror
+is checked, not remembered:
+
+```bash
+python3 -m vera_bishop.tools.mirror_check          # read-only; exits 1 and lists every drifted path
+python3 -m vera_bishop.tools.mirror_check --apply  # copy this package over the mirror, then re-check
+```
+
+`tests/test_mirror.py` runs the same comparison inside the suite, so drift fails
+a test rather than waiting for someone to remember. Run from this repository the
+check reports `no mirror checkout` (exit 2) — it compares the workspace package
+with a copy beside it, and this repository *is* the copy. The 66 skips are
+material this repository deliberately does not carry:
 
 | Skipped | Why |
 |---|---|
@@ -32,6 +43,7 @@ The 64 skips are material this repository deliberately does not carry:
 | 20 (`test_recovery_smoke`) | needs `archive_extract/` at the repository root — the recovered core it audits |
 | 5 (`test_tools`) | optional `sympy` not installed; the algebra checks are skipped, not faked |
 | 2 (`test_services`, curriculum) | needs the `qaz_academy` syllabus corpus |
+| 2 (`test_mirror`) | no workspace package beside this one to compare against; the check is meaningful in the workspace |
 | 1 (`test_qaz_binding`) | the QAZ persona checkout is not present |
 
 Nothing is stubbed to make the count look better. With the archive, the corpus

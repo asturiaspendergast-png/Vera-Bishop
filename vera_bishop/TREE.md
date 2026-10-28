@@ -51,6 +51,7 @@ vera_bishop/
 │   ├── stitchrip.py          the `vera` builtin inside the StitchRIP shell
 │   ├── qaz.py                the `qaz` builtin: QAZ persona + scope-locked codex reads
 │   ├── android.py            honest capability probe for Termux/APK
+│   ├── android_host.py       vera-host/1 client: loopback reads of one storage root
 │   └── tools/                deterministic services, each with its own check
 │       ├── arithmetic.py     exact rationals, cross-checked against 50-digit decimal
 │       ├── algebra.py        sympy solve + substitution; unavailable without sympy
@@ -68,6 +69,7 @@ vera_bishop/
 │
 ├── tools/                    harnesses that measure rather than promise
 │   ├── recovery_smoke.py     the recovered archive: what imports, what computes
+│   ├── android_probe.py      the phone lane: path contract, live wire, APK signature
 │   ├── router_eval.py        routing accuracy on the labelled set
 │   ├── memory_probe.py       how often recall produces a cue, and moves her
 │   ├── memory_demo.py        bytes, fidelity, rehearsal and force-recall numbers

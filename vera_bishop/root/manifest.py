@@ -77,6 +77,7 @@ TREE: tuple[Node, ...] = (
     Node("limbs", "limbs.godot_server", "runs the loop and pushes frames to Godot"),
     Node("limbs", "limbs.terminal", "ANSI body-state view for a terminal session"),
     Node("limbs", "limbs.android", "capability probe for the APK / Termux host"),
+    Node("limbs", "limbs.android_host", "vera-host/1 client: loopback reads of one storage root"),
     Node("limbs", "limbs.stitchrip", "the `vera` builtin inside the StitchRIP shell"),
 )
 

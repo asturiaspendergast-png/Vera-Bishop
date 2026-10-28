@@ -3,6 +3,44 @@
 Every entry states what changed, what proves it, and what it supersedes. A
 version that only says "improvements" is not a version.
 
+## 5.2.27 — 2026-10-28 · The phone lane: a signed APK and a host contract
+
+Volume 2 called Android a declared seam and named the block: *"a real APK build
+needs JDK/SDK"*. That block is gone — JDK 17, Kotlin 2.0.21 and SDK 34 — and the
+first artefact exists.
+
+`android_host/` — a read-only host (`vera-host/1`) that serves one storage root
+over loopback: `CAPS`, `PING`, `LIST`, `STAT`, `READ`, and honest `ERR` codes.
+`..`, absolute paths, `.` segments, backslashes, over-long paths and symlinks
+that leave the root are refused, and the rules are **data**
+(`protocol/cases.tsv`) the Kotlin test drives: 19 cases, 5 allowed, 14 rejected.
+The root is a constructor argument rather than a constant, because A02/A07 (one
+root or two stores) is still the owner's decision and code that guessed would be
+answering it for them.
+
+`limbs/android_host.py` — the client, twelve tests against a fake host that
+refuses traversal *itself*, so a client that stopped checking would not be
+flattered by a permissive stub.
+
+`tools/android_probe.py` — four layers, each skipped with a reason when its
+toolchain is absent: path contract, live wire against a real JVM process, APK
+signature, APK manifest. CI has no JDK; it prints `SKIP path contract: kotlinc
+not found` rather than a tick that means "we did not look".
+
+Measured on a host with the toolchain: `android_probe` exit 0, `CASES
+expected=5 rejected=14 failures=0`, live wire ping/caps/list/stat/read plus
+traversal and missing-file refusals, `vera-host.apk` 704,939 bytes signed,
+package `vera.host` with `MainActivity`, min 21 / target 34, and **no storage
+permission** — the mount is not decided, so the app reads only its private
+directory. Suite 639 tests (5 skipped); mirror 206 files.
+
+L7 was tightened rather than waived. The law's allowlist now names both loopback
+bridges and asserts each names `127.0.0.1` and never `0.0.0.0`, so a socket
+import cannot quietly become a network client.
+
+Not proven: nothing was installed on a phone; sensors, Termux interop and the
+mount remain unimplemented; no `/sdcard` access exists.
+
 ## 5.2.26 — 2026-10-28 · The archive's two real gaps, ported and declared
 
 `V06.08` ruled ten of the eleven archive domains reference-only and named the two

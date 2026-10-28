@@ -11,6 +11,7 @@ from vera_bishop.root.manifest import TREE, by_layer, verify
 
 PACKAGE = pathlib.Path(vera_bishop.__file__).parent
 FORBIDDEN = {"requests", "urllib", "http", "socket", "ftplib", "smtplib", "telnetlib", "xmlrpc"}
+LOOPBACK_BRIDGES = {"godot_bridge.py", "android_host.py", "android_probe.py"}
 
 
 class TestLaws(unittest.TestCase):
@@ -21,7 +22,7 @@ class TestLaws(unittest.TestCase):
             self.assertTrue(law.enforced_by.strip(), msg=f"{law.code} has no enforcement")
 
     def test_no_branch_opens_a_network_connection(self):
-        """L7: the only socket in the tree is the loopback renderer bridge."""
+        """L7: sockets exist only for loopback bridges, and only those two."""
         offenders = []
         for path in PACKAGE.rglob("*.py"):
             # vendor/ is Tom's own third-party-free codex, left untouched.
@@ -39,8 +40,10 @@ class TestLaws(unittest.TestCase):
                 hits = FORBIDDEN.intersection(names)
                 if not hits:
                     continue
-                # trunk/bus has no socket; limbs/godot_bridge is the one allowed use.
-                if path.name == "godot_bridge.py":
+                # Two loopback bridges are allowed and each is asserted to name
+                # 127.0.0.1 in test_allowed_sockets_are_loopback_only: the Godot
+                # renderer bridge and the vera-host/1 phone storage host.
+                if path.name in LOOPBACK_BRIDGES:
                     continue
                 offenders.append(f"{path.relative_to(PACKAGE)}: {sorted(hits)}")
         self.assertEqual(offenders, [], msg="network imports outside the loopback bridge")
@@ -48,6 +51,17 @@ class TestLaws(unittest.TestCase):
     def test_bridge_binds_loopback_only(self):
         from vera_bishop.limbs.godot_bridge import DEFAULT_HOST
         self.assertEqual(DEFAULT_HOST, "127.0.0.1")
+
+    def test_allowed_sockets_are_loopback_only(self):
+        """Permission to import a socket is not permission to reach the network."""
+        for name, folder in (
+            ("godot_bridge.py", "limbs"),
+            ("android_host.py", "limbs"),
+            ("android_probe.py", "tools"),
+        ):
+            text = (PACKAGE / folder / name).read_text(encoding="utf-8")
+            self.assertIn("127.0.0.1", text, msg=f"{name} does not name loopback")
+            self.assertNotIn("0.0.0.0", text, msg=f"{name} names all interfaces")
 
 
 class TestManifest(unittest.TestCase):

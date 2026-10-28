@@ -97,6 +97,21 @@ def main(argv: list[str] | None = None) -> int:
         elif "cite" in text and args.home is None:
             failures.append("a citation appeared with no ingested corpus")
 
+        # The syllabus is data in qaz_academy; prove at least one of its
+        # citations is a record the persona can actually read.
+        print("\n-- qaz syllabus --")
+        from qaz_academy import load_syllabus
+
+        syllabus = load_syllabus()
+        first = next(syllabus.lessons())
+        sources = {str(record.get("source", "")) for record in session.records}
+        print(f"units {len(syllabus.units)}, lessons {syllabus.stats()['lessons']}, "
+              f"first lesson {first.id}")
+        print(f"  citation {first.citation}")
+        print(f"  resolves to a stored record: {first.citation in sources}")
+        if first.citation not in sources and args.home is not None:
+            failures.append(f"syllabus citation is not an ingested record: {first.citation}")
+
         records = session.records
         parts = [
             record

@@ -3,6 +3,22 @@
 Every entry states what changed, what proves it, and what it supersedes. A
 version that only says "improvements" is not a version.
 
+## 5.2.23 — 2026-10-28 · QAZ's syllabus is data, and the corpus probe runs again
+
+`qaz_academy` 5.3.0 adds `data/syllabus.json`: 120 units, 360 lessons, each with
+an objective, one of ten importable package surfaces, and a citation of the form
+`file:qaz_academy/lessons/…` — the string the Codex stores as a record source.
+Sixteen new tests validate it against the catalog, including the negative cases
+(a dropped lesson, a bad citation, an undeclared package).
+
+The corpus the previous pass could not probe was rebuilt from this repository's
+own `qaz_academy/` tree: **400 files → 455 records, 0 failed**, with
+`academy.json` chunked into 29 parts. `python -m vera_bishop.tools.qaz_probe
+--home /tmp/qaz_codex_full` exits 0, and its new syllabus check shows the first
+lesson's citation resolving to a stored record. `vera status` still reports
+**0** of those 455 records as her own, so the scope split from 5.2.20 holds under
+a larger corpus.
+
 ## 5.2.22 — 2026-10-28 · the avatar was run, not just read
 
 The Godot engine was never absent from this project's claims — it was absent

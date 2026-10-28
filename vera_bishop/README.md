@@ -189,6 +189,21 @@ Model weights are not text. `.gguf`, `.safetensors` and `.bin` are outside the
 allow-list, and a real weight file exceeds the cap; ingest a model card, config or
 tokeniser vocabulary, not the weights themselves.
 
+### Where the corpus lives, and how it comes back
+
+`/tmp` was a bad home for the thing every citation depends on. The corpus now
+lives at `.corpus/qaz_codex` under the workspace — git-ignored, disposable,
+survives a restart — and two commands replace remembering:
+
+    python -m vera_bishop.tools.corpus --check     # read-only; exit 1 if short
+    python -m vera_bishop.tools.corpus --rebuild   # ingest the declared sources
+
+`--rebuild` reads `qaz_academy/` and `intake/random_finds_2026-10-28/qaz_education`,
+declares what it expects (401 and 145 files), and refuses to call a half-built
+corpus a success: a missing source exits 2. Three markers must resolve
+afterwards — the syllabus's first lesson, the science compendium's 28 parts, and
+the 905-page charter's 18 text parts. Last measured rebuild: 12 s, 902 records.
+
 ## Avatar — the wardrobe body, with a face
 
 Her body is the Arcane Wardrobe sorceress: 514 meshes, four clips, twenty-two

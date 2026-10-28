@@ -3,6 +3,24 @@
 Every entry states what changed, what proves it, and what it supersedes. A
 version that only says "improvements" is not a version.
 
+## 5.2.24 — 2026-10-28 · The corpus has a home that survives the restart
+
+The 901-record academy corpus lived in `/tmp/qaz_codex_full`, which a runner
+restart deletes. `vera_bishop/tools/corpus.py` makes it a declared artefact:
+`.corpus/qaz_codex` under the workspace (`--home` or `VERA_CODEX_HOME` override),
+two declared ingest sources with the file counts they produced, and three
+markers that must exist after a rebuild — the syllabus's first lesson, the 28
+parts of the science compendium, and the 18 parts of the charter PDF's text. A
+declared source that is missing exits 2 instead of building a smaller corpus.
+
+Measured: `--rebuild` ingested 401 + 145 files in 12 s → **902 records**, then
+`--check` in a fresh process exited 0 with `durable True` and every marker
+present; `qaz_probe --home .corpus/qaz_codex` reported
+`records readable: 902` and `all checks passed`. Twelve tests in
+`tests/test_corpus.py` cover the durable default, the fail-closed rebuild,
+idempotency (a second rebuild creates 0 and duplicates nothing), dry-run, the
+exit-2 path and the real corpus (which skips with a reason until it is built).
+
 ## 5.2.23 — 2026-10-28 · QAZ's syllabus is data, and the corpus probe runs again
 
 `qaz_academy` 5.3.0 adds `data/syllabus.json`: 120 units, 360 lessons, each with

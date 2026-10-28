@@ -4,7 +4,7 @@ One runnable system instead of ninety-one folders. Vera perceives through five
 senses, keeps a memory she cannot silently rewrite, decides one thing per tick,
 moves an avatar to do it, and answers you at a StitchRIP prompt.
 
-Working copy **5.2.17** (`VERSION`, `CHANGELOG.md`); `v5.2.0/vera_bishop/` is the
+Working copy **5.2.22** (`VERSION`, `CHANGELOG.md`); `v5.2.0/vera_bishop/` is the
 frozen release of 2026-10-24 and stays byte-identical for diffing.
 
 ```
@@ -605,9 +605,11 @@ cannot be checked is a wish.
 ## What is honestly not done
 
 * **No rendered frame.** The project runs headless under Godot 4.3 and the
-  probe reads bones back out of the scene, but there is no display here, so
-  materials, lighting, shadows and cloth intersections are unverified. Nothing
-  in this README claims a screenshot that was never taken.
+  probe reads bones back out of the scene. As of 2026-10-28 that run passes
+  (200 frames, four poses, 2.06 units moved, jaw 7.7°, 148 arrivals, a palette
+  light — CHANGELOG 5.2.22), but there is still no display here, so materials,
+  lighting, shadows and cloth intersections are unverified. Nothing in this
+  README claims a screenshot that was never taken.
 * **The face is approximate.** Blink is a scale on the eye bone; the brows and
   lip corners translate by millimetres. There is no eyelid mesh, no tongue and
   no jaw bone in the original asset — the jaw exists only because the extension
@@ -636,13 +638,13 @@ cannot be checked is a wish.
   0 °C = 273.15 K). `−40 °C = −40 °F` comes out with no residue at all.
 * **The Godot body is the wardrobe character, not a rendered proof.**
   `limbs/godot_project` carries `vera_sorceress.glb` with the jaw, eye, brow,
-  lip and finger bones added by `tools/extend_rig.py`; the pose is solved from
-  her anatomy and 39 bone rotations cross the bridge. Godot 4.3 was run
-  headless against her loop in an earlier pass (motion, conditions, subtitle and
-  arrivals and a `self_image` palette all returned), but no frame has been
-  rendered: there is no display here, so materials, lighting and cloth
-  intersections are unverified. Headless is a behavioural proof, not a visual
-  one.
+  lip and finger bones added by `tools/extend_rig.py`; the pose is solved fromher anatomy and 39 bone rotations cross the bridge. Godot 4.3.stable was run
+  headless against her loop on 2026-10-28: 200 frames, four distinct poses, 2.06
+  units moved, chest swing 1.2°, jaw swing 7.7°, 148 arrivals, subtitles set and
+  a `self_image` light — measured by `python -m vera_bishop.tools.godot_live_check
+  --ticks 200`, exit 0. No frame has been rendered: there is no display here, so
+  materials, lighting and cloth intersections are unverified. Headless is a
+  behavioural proof, not a visual one.
 * **The older archive is only partly merged.** Consolidation (103), adaptation
   (105), association (106) and contradictions (108) have been rewritten into the
   live loop; checkpoints (107) and entity identity (109) remain unwired, parked

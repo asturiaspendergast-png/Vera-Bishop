@@ -3,6 +3,47 @@
 Every entry states what changed, what proves it, and what it supersedes. A
 version that only says "improvements" is not a version.
 
+## 5.2.22 — 2026-10-28 · the avatar was run, not just read
+
+The Godot engine was never absent from this project's claims — it was absent
+from its evidence. `GODOT_BIN` was unset on every runner, so `godot_live_check`
+returned 2 and every status document said no in-engine check had happened.
+
+Godot **4.3.stable.official.77dcf97d8** is installed at
+`~/godot-tools/Godot_v4.3-stable_linux.x86_64`, and the check was run against
+the real scene:
+
+```
+$ python -m vera_bishop.tools.godot_live_check --ticks 200      # exit 0
+ops sent    consume, look, move, speak, touch
+frames      200 sent, 148 replies, 148 arrivals
+poses       look -> walk -> look -> walk -> idle -> look -> idle -> look -> talk -> idle -> talk -> look -> talk -> look
+moved       2.06 units
+subtitle    I can see the cat, I can see the lamp and I can see the window_frame. …
+bones       chest swing 1.2 deg, jaw swing 7.7 deg
+palette     moods content; primary 7fa87f; light b2c7c5
+memory      625 records, levels {'verbatim': 155, 'gist': 362, 'trace': 108, 'residue': 0}
+PASS PROBE_READY avatar=true bones=39 fallback=false bridge=true label=true
+```
+
+This is a behavioural proof, not a visual one. There is still no display, so
+materials, lighting, shadows and cloth intersections remain unobserved. What it
+settles is that all 39 bones load, the capsule fallback is not used, the body
+moves 2.06 units through four poses, the jaw moves while she speaks, the
+subtitle label receives text, 148 arrivals come back to Python, and a
+`self_image` palette reaches the scene light with a colour drawn from the Python
+table.
+
+The binary prints a `libfontconfig.so.1` warning at start-up. It does not affect
+the headless probe, which reads bones and label text rather than rasterising
+anything.
+
+**Also corrected in this pass:** `VERSION` said 5.2.17 while this changelog had
+reached 5.2.21; both are now 5.2.22. `docs/MEMORY.md` advertised 480 tests; the
+suite is 545 with 5 skips. The dated status review is
+`catalog/VERA_STATUS_2026-10-28.md`, which also records the mass-test run of
+every suite in the workspace.
+
 ## 5.2.21 — 2026-10-28 · the codex engine catches up to 0.3.0
 
 The vendored memory engine was Codex Möbius 0.1.0. The 0.3.0 release of the same

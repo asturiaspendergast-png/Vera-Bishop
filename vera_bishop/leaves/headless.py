@@ -13,9 +13,8 @@ import json
 import sys
 import tempfile
 
-from ..branches.memory.codex_bridge import CodexBridge
+from .. import build
 from ..sandbox.world import default_world
-from ..trunk.loop import VeraLoop
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -27,8 +26,10 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     home = args.home or tempfile.mkdtemp(prefix="vera-headless-")
-    world = default_world()
-    vera = VeraLoop(world, CodexBridge(home))
+    # ``build`` is the full assembly: lifecycle, reinforcement, adaptation,
+    # contradictions and association all restored from ``home``. A bare
+    # VeraLoop would run, but it would be a different, poorer agent.
+    vera = build(home, world=default_world())
 
     reports = []
     for _ in range(max(1, args.ticks)):
@@ -43,8 +44,11 @@ def main(argv: list[str] | None = None) -> int:
 
     state = vera.state()
     print("\n--- state ---")
-    print(json.dumps({k: state[k] for k in ("tick", "body", "affect", "life", "memory_count")},
+    print(json.dumps({k: state[k] for k in ("tick", "body", "affect", "life", "memory_count",
+                                           "lifecycle")},
                      indent=2, ensure_ascii=False))
+    print(f"\nlifecycle: {len(vera.lifecycle)} records, aged into "
+          f"{vera.lifecycle.counts()}")
 
     if args.json:
         with open(args.json, "w", encoding="utf-8") as handle:

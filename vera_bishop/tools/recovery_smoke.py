@@ -9,11 +9,16 @@ This tool answers the next question honestly, one module at a time:
 * where it cannot, which named symbol is missing, and who needs it?
 
 The rule that keeps this honest: **a gap is declared, never filled.** Modules
-068-079 (`core.cognition.*`) were never recovered — the archive holds 4-46 line
-placeholders that return `None` or `0.0` — so they appear in `GAPS` and module
-099's import checks fail for that stated reason. Supplying stubs would turn an
-integration check green while hiding the loss, which is the failure module 099's
-own docstring warns against.
+068-079 (`core.cognition.*`) were recovered as 3-45 line placeholders that
+return `None` or `0.0` (069 is the exception: the canonical copy is complete,
+but the recovery does not contain it); this tool still measures that recovered
+archive, so they appear in `GAPS` and module 099's import checks fail for that
+stated reason.
+The live tree is no longer the archive: `vera_bishop/branches/cognition/` now
+contains real implementations of 068 and 070-079, registered in
+`MODULE_EXPORTS`, passed over by `ScaffoldCognition` once per tick, and covered
+by `tests/test_cognition_scaffold.py`. The gaps below describe the archive, not
+the live package; see `catalog/VERA_COGNITION_SCAFFOLD_INVENTORY.md`.
 
 Module 102 is no longer a gap. It was never cut off mid-body: every one of the
 ten copies was byte-identical, and the only defect was one stray closing triple
@@ -119,39 +124,50 @@ EXPECTED: dict[str, tuple[str, ...]] = {
 
 #: What is missing, why, and who cannot import without it. A gap here is a
 #: statement of fact about the archive, not a to-do list with a stub attached.
-#: Every entry was checked against the kernel zip: the file is present, and it
-#: is a placeholder that returns a constant.
+#: Every placeholder entry was checked against the canonical v5.2.0 copy:
+#: `placeholder_lines` is ``len(text.splitlines())`` of that file. 069 is the one
+#: entry that is not a placeholder — the archive recovery simply does not contain
+#: attention.py, while the canonical copy is complete.
 GAPS: dict[str, dict] = {
     "core.cognition.causal": {
         "module": 70,
         "symbols": ["CausalModel", "CausalEvidence", "CausalRelationship", "CausalGraph",
                     "CausalStatus", "TemporalRelation", "EvidencePolarity"],
-        "why": ("never recovered: the archive holds a 4-line placeholder whose "
+        "why": ("recovered only as a 3-line placeholder whose "
                 "relate() returns strength 0.0, against a module 099 contract "
                 "needing seven types, observe(), to_dict/from_dict and "
                 "infer_temporal_relation()"),
-        "placeholder_lines": 4,
+        "placeholder_lines": 3,
         "blocks": ["tests.cognition.test_cognitive_integration"],
     },
 }
+GAPS["core.cognition.attention"] = {
+    "module": 69,
+    "symbols": [],
+    "why": ("absent from the recovered archive_extract tree; the canonical "
+            "v5.2.0 copy is a complete 115-line implementation and the live "
+            "tree keeps its native rewrite unchanged, so the recovery is the "
+            "gap here, not the code"),
+    "placeholder_lines": 115,
+    "blocks": ["tests.cognition.test_cognitive_integration"],
+}
 for _number, _name, _lines in (
-    (69, "attention", 23),
-    (71, "cellular_memory", 46),
-    (72, "concepts", 18),
-    (73, "hypotheses", 16),
-    (74, "metacognition", 9),
-    (75, "planning", 11),
-    (76, "prediction", 4),
-    (77, "reasoning", 5),
-    (78, "thought_lattice_adapter", 11),
-    (79, "working_memory", 33),
+    (71, "cellular_memory", 45),
+    (72, "concepts", 17),
+    (73, "hypotheses", 15),
+    (74, "metacognition", 8),
+    (75, "planning", 10),
+    (76, "prediction", 3),
+    (77, "reasoning", 4),
+    (78, "thought_lattice_adapter", 10),
+    (79, "working_memory", 32),
 ):
     _dotted = f"core.cognition.{_name}"
     GAPS[_dotted] = {
         "module": _number,
         "symbols": [],
-        "why": (f"never recovered: the archive holds only a {_lines}-line "
-                "placeholder, so it is left absent rather than stubbed"),
+        "why": (f"recovered only as a {_lines}-line "
+                "placeholder; this tool measures the archive, not the live rewrite"),
         "placeholder_lines": _lines,
         "blocks": ["tests.cognition.test_cognitive_integration"],
     }
@@ -525,7 +541,7 @@ def summarise(report: dict, out=sys.stdout) -> None:
 
     print("", file=out)
     print(f"gaps declared     : {len(report['gaps'])} "
-          f"(the eleven unrecovered cognitive modules)", file=out)
+          f"(recovery gaps; live implementations are in branches/cognition)", file=out)
     if report["assertion_failures"]:
         print("FAILURES", file=out)
         for line in report["assertion_failures"]:

@@ -33,6 +33,9 @@ class Thing:
     solid: bool = False
     sharp: bool = False
     edible: bool = False
+    #: Surface heat, 0..1. Above 0.6 contact burns; this is what makes the
+    #: kettle a consequence rather than scenery.
+    heat: float = 0.0
 
 
 @dataclass
@@ -58,6 +61,32 @@ class Substance:
     temperature: float = 0.5
     x: float | None = None
     y: float | None = None
+
+
+@dataclass(frozen=True)
+class Outcome:
+    """What the world did back.
+
+    The avatar owns movement and injury; the world owns causes. This is the
+    small value that crosses between them: a sentence, an energy change, and
+    at most one impact the body should feel. ``joint`` names the part that
+    took it, so a burn or a cut is not silently spread over a random fall.
+    """
+
+    detail: str = ""
+    energy_delta: float = 0.0
+    harm: float = 0.0
+    joint: str | None = None
+    kind: str = ""
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "detail": self.detail,
+            "energy_delta": round(self.energy_delta, 4),
+            "harm": round(self.harm, 3),
+            "joint": self.joint,
+            "kind": self.kind,
+        }
 
 
 @dataclass
@@ -172,6 +201,10 @@ class World:
                         "label": s.label, "sweet": s.sweet, "sour": s.sour,
                         "salty": s.salty, "bitter": s.bitter, "umami": s.umami,
                         "temperature": s.temperature,
+                        # Taste knows where the cup is. Without this a substance
+                        # could be drunk but never remembered at a point, and
+                        # the point ledger could not notice it was gone.
+                        "x": s.x, "y": s.y,
                     }
                     for s in self.substances if self._near(s.x, s.y, 1.0)
                 ]
@@ -197,22 +230,76 @@ class World:
                 return (thing.x, thing.y)
         return None
 
-    def apply(self, intent: Intent, body: BodyState) -> str:
-        """World-side consequences of an accepted intent."""
+    def present_labels(self) -> set[str]:
+        """Every label within range right now, before attention filters it.
+
+        A ``PerceptSet`` is capped and ranked by each organ, so absence from it
+        is not absence from the room: a sixth object within arm's reach can be
+        dropped for being less salient than five others. The point ledger needs
+        the transduction answer, not the attended one, or it would accuse the
+        world of lying whenever something was merely uninteresting.
+
+        Only positional senses count. Scents are ambient — the tea still smells
+        of tea after the cup is empty — so they are deliberately not evidence
+        that a point still holds.
+        """
+        labels: set[str] = set()
+        for thing in self.things:
+            if self._near(thing.x, thing.y):
+                labels.add(thing.label)
+        for noise in self.noises:
+            if self._near(noise.x, noise.y, 5.0):
+                labels.add(noise.label)
+        for substance in self.substances:
+            if self._near(substance.x, substance.y, 1.0):
+                labels.add(substance.label)
+        return labels
+
+    def apply(self, intent: Intent, body: BodyState) -> Outcome | None:
+        """World-side consequences of an accepted intent.
+
+        Only the two actions that reach out of her body can be refused by the
+        world. A cup that is too hot is sipped and set down rather than
+        deleted, because a consequence she can only meet once cannot teach
+        anything; it cools in ``advance`` like a real cup.
+        """
         if intent.action is ActionType.CONSUME:
             for substance in list(self.substances):
                 if substance.label.split(":")[-1] == intent.target or substance.label == intent.target:
+                    if substance.temperature >= 0.8:
+                        self.log.append(f"burned on {substance.label}")
+                        # A burn is soft tissue: it hurts and it teaches, but it
+                        # does not name a joint, so the anatomy records no
+                        # sprain. The harm value is what makes it a failure.
+                        return Outcome(
+                            detail=f"sipped {substance.label} while it was too hot; it burned",
+                            energy_delta=-0.02, harm=8.0, kind="burn",
+                        )
                     self.substances.remove(substance)
                     self.log.append(f"consumed {substance.label}")
-                    return f"consumed {substance.label}"
-            return "nothing to consume"
+                    if substance.bitter >= 0.6:
+                        return Outcome(detail=f"drank {substance.label}; it was bitter",
+                                       energy_delta=-0.01, kind="bitter")
+                    return Outcome(detail=f"drank {substance.label}", energy_delta=0.05,
+                                   kind="nourished")
+            return Outcome(detail="nothing to consume")
         if intent.action is ActionType.TOUCH:
             for thing in self.things:
                 if thing.solid and thing.label == intent.target:
                     self.log.append(f"touched {thing.label}")
-                    return f"contact with {thing.label}"
-            return "nothing within reach"
-        return ""
+                    if thing.heat >= 0.6:
+                        return Outcome(
+                            detail=f"touched {thing.label} and recoiled; it was hot",
+                            energy_delta=-0.01, harm=18.0, joint="wrist_r", kind="burn",
+                        )
+                    if thing.sharp:
+                        return Outcome(
+                            detail=f"gripped {thing.label} and cut herself",
+                            energy_delta=-0.02, harm=60.0, joint="wrist_r", kind="cut",
+                        )
+                    return Outcome(detail=f"contact with {thing.label}", kind="contact")
+            return Outcome(detail="nothing within reach")
+        return None
 
     #: New things drift in on this cadence so the world is not frozen.
     DRIFTERS = ("moth", "draft", "sparrow", "steam", "leaf", "raindrop")
@@ -224,6 +311,11 @@ class World:
             noise.loudness *= 0.72 if noise.voice else 0.90
             if noise.loudness < 0.1:
                 self.noises.remove(noise)
+        # Hot things cool. Slowly enough that the first sip is a mistake and
+        # the tenth is not, but fast enough that the mistake is recoverable.
+        for substance in self.substances:
+            if substance.temperature > 0.5:
+                substance.temperature = max(0.5, substance.temperature - 0.005)
         # Something new every twelfth tick, capped, so novelty never runs out
         # and never floods the scene.
         if self.tick % 12 == 0:
@@ -327,7 +419,8 @@ def default_world() -> World:
     world.map.add("shelf", 2, 5)
 
     world.add_thing(Thing("lamp", 0.5, 0.4, brightness=0.9, contrast=0.6, saturation=0.7))
-    world.add_thing(Thing("kettle", 1.2, 0.2, brightness=0.5, contrast=0.4, saturation=0.3, solid=True))
+    world.add_thing(Thing("kettle", 1.2, 0.2, brightness=0.5, contrast=0.4, saturation=0.3,
+                          solid=True, heat=0.92))
     world.add_thing(Thing("knife", 2.4, 1.1, brightness=0.7, contrast=0.8, saturation=0.2, sharp=True, solid=True))
     world.add_thing(Thing("cat", 3.1, 2.0, brightness=0.6, contrast=0.75, saturation=0.5))
     world.add_thing(Thing("window_frame", 3.0, 0.0, brightness=0.8, contrast=0.9, saturation=0.1, solid=True))
@@ -340,5 +433,8 @@ def default_world() -> World:
                               x=0.0, y=0.0, text="Are you awake in there?"))
 
     world.scents = {"tea": 0.45, "rain": 0.3, "paper": 0.15}
-    world.add_substance(Substance("tea", sweet=0.3, bitter=0.4, umami=0.1, temperature=0.7, x=0.5, y=0.4))
+    # The tea is hot on purpose. It is the first thing in the sandbox that can
+    # say no, and the only one she meets by doing what she already does.
+    world.add_substance(Substance("tea", sweet=0.3, bitter=0.4, umami=0.1, temperature=0.92,
+                                  x=0.5, y=0.4))
     return world

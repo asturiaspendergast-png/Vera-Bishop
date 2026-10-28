@@ -21,7 +21,7 @@ from .domain import (
     utc_now,
 )
 from .errors import MemoryNotFound, ScanLimitExceeded, ValidationError
-from .retrieval import LexicalRetriever
+from .retrieval import ConceptExpandedRetriever
 from .text import content_digest
 
 MAX_CONTENT_BYTES = 1_000_000
@@ -52,7 +52,7 @@ class MemoryService:
         self.db = Database(home)
         self.db.initialize()
         self.max_scan_records = max(1, min(int(max_scan_records), MAX_SCAN_RECORDS))
-        self.retriever = LexicalRetriever()
+        self.retriever = ConceptExpandedRetriever()
 
     @staticmethod
     def record_from_row(row: sqlite3.Row | dict[str, Any]) -> MemoryRecord:
@@ -232,7 +232,9 @@ class MemoryService:
             "records_scanned": len(records),
             "match_count": len(hits),
             "results": [hit.to_dict() for hit in hits],
-            "retrieval_mode": "transparent lexical BM25-style ranker; no embedding model or external service",
+            "retrieval_mode": "offline concept-expanded BM25-style retrieval; curated aliases plus exact lexical evidence; no embedding model or external service",
+            "query_expansion": self.retriever.expand_query(query),
+            "limits": "Concept aliases can improve recall but do not establish semantic equivalence or factual truth.",
         }
 
     def revise_memory(
@@ -258,6 +260,17 @@ class MemoryService:
             if row is None:
                 raise MemoryNotFound(f"Memory not found: {memory_id}")
             old = self.record_from_row(row)
+            metadata = old.metadata if isinstance(old.metadata, dict) else {}
+            codex_artifact = metadata.get("codex_artifact") if isinstance(metadata, dict) else None
+            if content is not None and isinstance(codex_artifact, dict):
+                policy = codex_artifact.get("content_policy")
+                status = codex_artifact.get("status")
+                if policy in {"immutable_body", "append_only", "sealed"} or status in {"sealed", "archived"}:
+                    raise ValidationError(
+                        f"Typed Codex artifact {codex_artifact.get('artifact_type', 'unknown')!r} "
+                        f"is body-protected by policy {policy!r} and status {status!r}. "
+                        "Create a new artifact instead of changing the body."
+                    )
             updated = old.to_dict()
             if content is not None:
                 if not content.strip():

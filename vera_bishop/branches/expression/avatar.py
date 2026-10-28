@@ -1,12 +1,27 @@
 """Expression — the avatar.
 
 This is the answer to "can she move it". Yes: an accepted MOVE intent becomes
-a kinematic step in the world, the body's position changes, and the same
-intent is serialised into the message the Godot character controller expects.
+a kinematic step in the world, the body's position changes, and the same intent
+is serialised into a frame that carries the *solved pose* — one rotation per
+bone, plus the seven small bones of a face.
 
-The split matters. Vera decides *what* she wants to do. This file decides
-*how a body does it*: speed, facing, arrival radius, energy cost. The Godot
-project stays a renderer and a rig; it holds no policy.
+The split matters. Vera decides *what* she wants to do. This file decides *how
+a body does it*: speed, facing, arrival radius, energy cost, the gait phase, the
+face that goes with the action, and which of her joints is allowed to move at
+all. The Godot project stays a renderer and a rig; it holds no policy.
+
+Three things now happen between an intent and a frame:
+
+* a **pose program** turns the action into anatomical joint values (walk, talk,
+  reach, drink, rest, look, hurt, limp);
+* the **anatomy** clamps those values and reports what it refused — a sprained
+  knee shortens her stride, a fractured one holds at zero;
+* the **face** is derived from her affect, her pain and her own words, so a
+  smile is a consequence rather than a costume.
+
+Damage is the only thing here she does not choose. ``injure()`` is what the
+world calls when she falls, and it is the only path to a dislocation or a
+fracture; her own motor commands cannot tear a joint, they can only be refused.
 """
 from __future__ import annotations
 
@@ -15,9 +30,17 @@ import time
 from typing import Any, Callable
 
 from ...bark.contracts import ActionType, ActionResult, BodyState, Intent
+from ...root.identity import IDENTITY, VeraIdentity
+from .anatomy import Anatomy, Injury
+from .face import FaceDriver
+from .rig import Rig
+from .self_image import build as build_self_image
 
 #: Distance at which a move counts as arrived rather than still travelling.
 ARRIVAL_RADIUS = 0.18
+
+#: Ticks a dislocated joint stays out before she puts it back herself.
+REDUCTION_DELAY = 8
 
 
 class AvatarController:
@@ -33,6 +56,8 @@ class AvatarController:
         locator: Callable[[str], tuple[float, float] | None] | None = None,
         energy_cost: float = 0.006,
         emit: Callable[[dict], None] | None = None,
+        anatomy: Anatomy | None = None,
+        identity: VeraIdentity = IDENTITY,
     ) -> None:
         self.speed = speed
         self.bounds = bounds
@@ -40,6 +65,27 @@ class AvatarController:
         self.energy_cost = energy_cost
         self.emit = emit
         self.trace: list[dict] = []
+
+        self.anatomy = anatomy or Anatomy()
+        self.rig = Rig(self.anatomy)
+        self.face = FaceDriver()
+        self.identity = identity
+        self.mood = "neutral"
+        self.tick = 0
+        self.phase = 0.0
+        self.affect: dict[str, float] = {}
+        self.emotions: dict[str, float] = {}
+        self.last_frame: dict[str, Any] = {}
+
+    # ------------------------------------------------------------- state in
+    def update_affect(self, bias: dict[str, float], emotions: dict[str, float] | None = None,
+                      mood: str | None = None) -> None:
+        """The loop hands her mood down once a tick; the body does not invent it."""
+        self.affect = dict(bias)
+        if emotions is not None:
+            self.emotions = dict(emotions)
+        if mood:
+            self.mood = str(mood)
 
     # ------------------------------------------------------------- helpers
     def _resolve_target(self, intent: Intent) -> tuple[float, float] | None:
@@ -60,34 +106,79 @@ class AvatarController:
         distance = math.hypot(dx, dy)
         if distance <= ARRIVAL_RADIUS:
             return distance
-        travel = min(self.speed, distance)
+        # Pain slows her down; it does not stop her. A body in pain still walks.
+        pace = self.speed * (1.0 - 0.55 * self.anatomy.pain)
+        travel = min(pace, distance)
         body.x += dx / distance * travel
         body.y += dy / distance * travel
         body.facing = math.degrees(math.atan2(dy, dx))
         self._clamp_to_bounds(body)
         return math.hypot(target[0] - body.x, target[1] - body.y)
 
+    def _pose_for(self, action: ActionType, arrived: bool = True) -> str:
+        """Which motor program the action calls for, damage considered."""
+        if action is ActionType.REST:
+            return "rest"
+        if self.anatomy.pain >= 0.3 and action in (ActionType.MOVE, ActionType.EXPLORE):
+            return "limp"
+        if self.anatomy.pain >= 0.45 and action is not ActionType.REST:
+            return "hurt"
+        if action is ActionType.MOVE:
+            return "idle" if arrived else "walk"
+        if action in (ActionType.LOOK, ActionType.EXPLORE):
+            return "look"
+        if action is ActionType.SPEAK:
+            return "talk"
+        if action is ActionType.TOUCH:
+            return "reach"
+        if action is ActionType.CONSUME:
+            return "drink"
+        return "idle"
+
     # ------------------------------------------------------------ protocol
     def protocol_message(self, intent: Intent, body: BodyState) -> dict[str, Any]:
-        """The exact frame the Godot bridge consumes."""
+        """The exact frame the Godot bridge consumes, pose already solved."""
         params = intent.parameters or {}
+        speaking = str(params.get("text", "")) if intent.action is ActionType.SPEAK else ""
+        expression = self.face.express(
+            emotions=self.emotions,
+            valence=self.affect.get("valence", 0.0),
+            energy=self.affect.get("energy", body.energy),
+            arousal=body.arousal,
+            pain=self.anatomy.pain,
+            focus=intent.target or None,
+            speaking_text=speaking,
+            tick=self.tick,
+        )
+        solved = self.rig.frame(
+            body.pose or self._pose_for(intent.action),
+            phase=self.phase,
+            expression=expression,
+            effort=max(0.0, min(1.0, body.energy)),
+        )
         message: dict[str, Any] = {
-            "v": 1,
+            "v": 2,
             "op": intent.action.value,
-            "pose": body.pose,
+            "pose": solved.pose,
             "x": round(body.x, 3),
             "y": round(body.y, 3),
             "facing": round(body.facing, 3),
             "energy": round(body.energy, 3),
+            "pain": round(self.anatomy.pain, 3),
             "reason": intent.reason,
+            "expression": expression.describe(),
+            "bones": solved.to_dict()["bones"],
+            "face": solved.to_dict()["face"],
+            "self_image": build_self_image(self.mood, self.identity),
         }
         if intent.action is ActionType.MOVE:
             target = self._resolve_target(intent)
             if target:
                 message["tx"], message["ty"] = round(target[0], 3), round(target[1], 3)
-                message["speed"] = self.speed
-        if intent.action is ActionType.SPEAK:
-            message["text"] = params.get("text", "")
+                message["speed"] = round(self.speed * (1.0 - 0.55 * self.anatomy.pain), 3)
+        if speaking:
+            message["text"] = speaking
+        self.last_frame = message
         return message
 
     def _send(self, message: dict) -> None:
@@ -97,10 +188,26 @@ class AvatarController:
         if self.emit:
             self.emit(message)
 
+    # --------------------------------------------------------------- damage
+    def injure(self, joules: float, *, joint: str | None = None) -> list[Injury]:
+        """The world's only way to hurt her. Returns what broke."""
+        if joint is not None:
+            injury = self.anatomy.impact(joint, joules, tick=self.tick)
+            return [injury] if injury else []
+        return self.anatomy.fall(joules, tick=self.tick)
+
+    def _heal(self) -> None:
+        self.tick += 1
+        for injury in self.anatomy.active():
+            if injury.severity.value == "dislocation" and self.tick - injury.tick >= REDUCTION_DELAY:
+                self.anatomy.reduce(injury.joint, tick=self.tick)
+        self.anatomy.advance(self.tick)
+
     # --------------------------------------------------------------- acting
     def execute(self, intent: Intent, body: BodyState) -> ActionResult:
         started = time.perf_counter()
         action = intent.action
+        self._heal()
 
         if action is ActionType.REST:
             body.pose = "rest"
@@ -118,7 +225,9 @@ class AvatarController:
             remaining = self._step_toward(body, target)
             body.energy = max(0.0, body.energy - self.energy_cost)
             arrived = remaining <= ARRIVAL_RADIUS
-            body.pose = "walk" if not arrived else "idle"
+            # The gait phase advances with travel, so a slow walk does not moonwalk.
+            self.phase += 0.55
+            body.pose = self._pose_for(action, arrived)
             self._send(self.protocol_message(intent, body))
             return ActionResult(
                 intent.intent_id, True,
@@ -131,13 +240,13 @@ class AvatarController:
             target = self._resolve_target(intent)
             if target:
                 body.facing = math.degrees(math.atan2(target[1] - body.y, target[0] - body.x))
-            body.pose = "look"
+            body.pose = self._pose_for(action)
             self._send(self.protocol_message(intent, body))
             return ActionResult(intent.intent_id, True, f"looking at {intent.target or 'surroundings'}",
                                 (body.x, body.y), elapsed=time.perf_counter() - started)
 
         if action in (ActionType.SPEAK, ActionType.TOUCH, ActionType.CONSUME):
-            body.pose = {"speak": "talk", "touch": "reach", "consume": "drink"}[action.value]
+            body.pose = self._pose_for(action)
             self._send(self.protocol_message(intent, body))
             return ActionResult(intent.intent_id, True, f"{action.value} {intent.target}".strip(),
                                 (body.x, body.y), elapsed=time.perf_counter() - started)

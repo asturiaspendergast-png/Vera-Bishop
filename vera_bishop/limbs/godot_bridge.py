@@ -9,12 +9,15 @@ frames by ``AvatarController.protocol_message``; this class puts those frames
 on a local TCP socket as newline-delimited JSON. ``vera_bridge.gd`` running
 inside Godot reads them and drives the character.
 
-Protocol, one JSON object per line:
+Protocol v2, one JSON object per line. The frame carries the body already
+solved — one rotation per bone and the seven face bones — because Vera owns the
+motor program and the anatomy that clips it; the renderer owns none of it:
 
-    {"v":1,"op":"move","tx":3.1,"ty":2.0,"speed":1.35,"x":1.2,"y":1.4,"facing":32.1,"pose":"walk"}
-    {"v":1,"op":"look","facing":180.0,...}
-    {"v":1,"op":"speak","text":"...","pose":"talk"}
-    {"v":1,"op":"rest","pose":"rest"}
+    {"v":2,"op":"move","tx":3.1,"ty":2.0,"speed":1.35,"x":1.2,"y":1.4,
+     "facing":32.1,"pose":"walk","bones":{"Neck":[..],...},
+     "face":{"Jaw":{"r":[..],"t":[..],"s":[..]},...},"pain":0.0}
+    {"v":2,"op":"speak","text":"...","pose":"talk",...}
+    {"v":2,"op":"rest","pose":"rest",...}
 
 Godot replies on the same socket with one line per command:
 

@@ -14,6 +14,7 @@ import argparse
 import sys
 from pathlib import Path
 
+from ..limbs import qaz as qaz_limb
 from ..limbs import stitchrip
 
 
@@ -50,8 +51,18 @@ def main(argv: list[str] | None = None) -> int:
     session = stitchrip.install(shell, codex_home)
     if session is None:
         return 2
+    # QAZ shares the prompt but not the memory. Her checkout is a separate
+    # repository, so an absent one skips the builtin with a note rather than
+    # stopping the shell Vera is already attached to.
+    try:
+        qaz_session = qaz_limb.install(shell, codex_home)
+    except RuntimeError as exc:
+        qaz_session = None
+        shell.write(f"qaz: not attached ({exc})")
     if args.ticks:
         shell.write(session.tick(args.ticks))
+    if qaz_session is not None:
+        shell.write(f"qaz: attached — the persona reads {qaz_limb.ACADEMY_SCOPE} and writes {qaz_limb.QAZ_SCOPE}")
 
     if args.command:
         return shell.run(args.command)

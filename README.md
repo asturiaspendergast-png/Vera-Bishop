@@ -18,20 +18,25 @@ python3 -m vera_bishop.leaves.headless --ticks 60 --json report.json
 ## Test it
 
 ```bash
-python3 -m unittest discover -s vera_bishop/tests -p 'test_*.py'
-# Ran 235 tests ... OK (skipped=42)
+python3 -m unittest discover -s vera_bishop/tests -t .
+# Ran 539 tests ... OK (skipped=64)
 ```
 
-The 42 skips are material this repository deliberately does not carry:
+This tree is now a byte-for-byte mirror of the workspace's `vera_bishop/`
+package — the same code, tests, docs and vendored engine (Codex Möbius 0.3.0).
+The 64 skips are material this repository deliberately does not carry:
 
 | Skipped | Why |
 |---|---|
-| 20 (`test_recovery_smoke`) | needs `archive_extract/` at the workspace root — the recovered core it audits |
+| 36 | `StitchReaperOS is not installed` — the StitchRIP builtin and its binding tests drive that sibling shell |
+| 20 (`test_recovery_smoke`) | needs `archive_extract/` at the repository root — the recovered core it audits |
+| 5 (`test_tools`) | optional `sympy` not installed; the algebra checks are skipped, not faked |
 | 2 (`test_services`, curriculum) | needs the `qaz_academy` syllabus corpus |
-| 20 | optional dependency not installed (SymPy and friends) |
+| 1 (`test_qaz_binding`) | the QAZ persona checkout is not present |
 
-Nothing is stubbed to make the count look better. When the corpus is present the
-curriculum tests run, and when the archive is present the recovery audit runs.
+Nothing is stubbed to make the count look better. With the archive, the corpus
+or the sibling checkouts present, those tests run; without them they say why.
+In the full workspace this package runs 539 tests with 5 skips.
 
 ## The map
 

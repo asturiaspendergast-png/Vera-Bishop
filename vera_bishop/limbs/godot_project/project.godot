@@ -1,13 +1,17 @@
 ; Vera Bishop avatar host — run with:
 ;   python -m vera_bishop.limbs.godot_server --ticks 300
 ; then open this project in Godot 4 and press Play.
+;
+; The body is the wardrobe rig, extended with jaw, eye, brow, lip and finger
+; bones by vera_bishop/tools/extend_rig.py. Nothing in this project decides
+; what Vera does: frames arrive on a loopback socket and are applied.
 
 config_version=5
 
 [application]
 
 config/name="Vera Bishop Avatar"
-config/description="The Godot body for Vera Bishop. Vera decides; vera_bridge.gd obeys."
+config/description="Vera's body. She decides; vera_avatar.gd applies the frame."
 run/main_scene="res://main.tscn"
 config/features=PackedStringArray("4.3", "GL Compatibility")
 
@@ -16,6 +20,11 @@ config/features=PackedStringArray("4.3", "GL Compatibility")
 window/size/viewport_width=960
 window/size/viewport_height=540
 window/stretch/mode="canvas_items"
+
+[physics]
+
+common/physics_ticks_per_second=60
+3d/default_gravity=9.8
 
 [rendering]
 

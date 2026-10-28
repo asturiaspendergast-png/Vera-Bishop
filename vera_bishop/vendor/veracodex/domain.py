@@ -98,6 +98,7 @@ class SearchHit:
     score: float
     matched_terms: tuple[str, ...]
     exact_phrase: bool
+    expanded_terms: tuple[str, ...] = ()
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -106,6 +107,7 @@ class SearchHit:
                 "score": round(self.score, 6),
                 "matched_terms": list(self.matched_terms),
                 "exact_phrase": self.exact_phrase,
+                "expanded_terms": list(self.expanded_terms),
             },
         }
 

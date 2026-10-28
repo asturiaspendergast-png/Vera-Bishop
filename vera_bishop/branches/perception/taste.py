@@ -27,6 +27,8 @@ class TasteOrgan(SenseOrgan):
                 "label": str(s.get("label", "substance")),
                 "axes": {axis: float(s.get(axis, 0.0)) for axis in TASTE_AXES},
                 "temperature": float(s.get("temperature", 0.5)),
+                "x": s.get("x"),
+                "y": s.get("y"),
             }
             for s in raw.get("substances", ())
         ]
@@ -51,4 +53,9 @@ class TasteOrgan(SenseOrgan):
             salience=salience,
             confidence=self._clamp(0.7 + 0.3 * features["intensity"]),
             novelty=self._novelty(label, seen),
+            # A taste is of something somewhere, so it carries the cup's point
+            # when the world supplies one. It is still optional: a bare port
+            # that reports chemistry without coordinates stays spatial-free.
+            spatial=((signal["x"], signal["y"])
+                     if signal.get("x") is not None else None),
         )

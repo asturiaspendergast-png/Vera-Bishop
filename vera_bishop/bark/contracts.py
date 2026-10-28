@@ -157,10 +157,15 @@ class ActionResult:
     position: tuple[float, float] | None = None
     arrived: bool = False
     elapsed: float = 0.0
+    #: Joules the world delivered, and what the anatomy did about it. Additive
+    #: fields: an action that achieved its aim can still have hurt.
+    harm: float = 0.0
+    injuries: tuple[str, ...] = ()
 
     def to_dict(self) -> dict[str, Any]:
         data = asdict(self)
         data["position"] = list(self.position) if self.position else None
+        data["injuries"] = list(self.injuries)
         return data
 
 

@@ -54,11 +54,56 @@ class Voice:
         # every proper noun in the sentence.
         return self._trim(body[:1].upper() + body[1:] + ".")
 
+    @staticmethod
+    def _memory_clause(memory: object) -> str:
+        """What is left of a rehearsed memory, if it has lost anything.
+
+        A verbatim memory needs no clause: she already has it whole. Only a
+        degraded one says less than it used to, and it says so rather than
+        inventing the missing detail back. Passing ``None`` keeps the old
+        behaviour exactly, which is what every other caller does.
+        """
+        level = int(getattr(memory, "level", 0) or 0)
+        content = str(getattr(memory, "content", "") or "").strip()
+        if memory is None or level <= 0 or not content:
+            return ""
+        return f" I remember it thin: {content}."
+
     def say(self, intent: Intent, percepts: PerceptSet, affect: dict[str, float],
-            mood: str = "neutral") -> str:
-        text = intent.parameters.get("text") if intent.parameters else None
+            mood: str = "neutral", memory: object | None = None,
+            objection: object | None = None) -> str:
+        params = intent.parameters or {}
+        if intent.target == "deception":
+            # The objection is the sentence, not a mood: it names the point she
+            # trusted and says plainly that it no longer holds. ``objection``
+            # is read only when the executive actually chose this rule.
+            subject = str(params.get("subject") or "it")
+            text = (f"{subject} was there when I last looked, and it is not "
+                    "there now. Something moved it and did not say so.")
+        elif intent.target == "contradiction":
+            claim = str(params.get("claim") or "it")
+            text = (f"I have {claim} two ways. I will not act on it "
+                    "until the traversals agree.")
+        elif intent.target == "warning":
+            subject = str(params.get("subject") or "it")
+            outcome = str(params.get("outcome") or "hurt")
+            past = {"burn": "burned", "cut": "cut", "bitter": "tasted bitter to"}
+            text = (f"{subject} has {past.get(outcome, outcome)} me before; "
+                    "I will keep my distance.")
+        else:
+            text = params.get("text")
         if not text:
             text = self.describe(percepts, affect)
+        clause = self._memory_clause(memory)
+        if clause:
+            # The memory is not an appendix that the word cap may cut off. Make
+            # room for it first, so what she has left of the past survives the
+            # sentence even when the sentence is short.
+            room = max(6, self.max_words - len(clause.split()))
+            words = text.split()
+            if len(words) > room:
+                text = " ".join(words[:room]).rstrip(".,;:") + "."
+            text = text.rstrip(".") + "." + clause
         # Threat comes from the appraisal vector, so the register yields to
         # evidence about the room rather than to a keyword in the sentence.
         threat = float(affect.get("threat", 0.0) or 0.0)

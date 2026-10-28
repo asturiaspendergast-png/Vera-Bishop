@@ -59,10 +59,14 @@ class TestMovement(unittest.TestCase):
     def test_protocol_frame_is_what_godot_expects(self):
         intent = Intent(ActionType.MOVE, target="cat", parameters={"x": 3.0, "y": 2.0})
         frame = self.avatar.protocol_message(intent, self.body)
-        for key in ("v", "op", "x", "y", "facing", "pose", "tx", "ty", "speed"):
+        for key in ("v", "op", "x", "y", "facing", "pose", "tx", "ty", "speed",
+                    "bones", "face"):
             self.assertIn(key, frame)
         self.assertEqual(frame["op"], "move")
-        self.assertEqual(frame["v"], 1)
+        # v2: the frame carries the body already solved, not just an intent.
+        self.assertEqual(frame["v"], 2)
+        self.assertEqual(len(frame["bones"]), 39)
+        self.assertEqual(len(frame["face"]), 7)
 
     def test_speak_frame_carries_text(self):
         intent = Intent(ActionType.SPEAK, target="Tom", parameters={"text": "I'm here."})

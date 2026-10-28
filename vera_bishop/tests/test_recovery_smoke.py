@@ -117,7 +117,7 @@ class TestWhatImports(unittest.TestCase):
         self.assertIn("core.cognition.causal", self.report["gaps"])
         causal = self.report["gaps"]["core.cognition.causal"]
         self.assertEqual(causal["module"], 70)
-        self.assertEqual(causal["placeholder_lines"], 4)
+        self.assertEqual(causal["placeholder_lines"], 3)
         self.assertEqual(len(causal["symbols"]), 7)
         for gap in self.report["gaps"].values():
             self.assertGreater(gap["placeholder_lines"], 0)

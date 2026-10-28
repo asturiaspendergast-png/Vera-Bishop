@@ -83,11 +83,14 @@ class TestLoopToGodot(unittest.TestCase):
                 pass
             frames = [json.loads(line) for line in payload.decode().splitlines() if line.strip()]
             self.assertTrue(frames, "no frames were delivered to the peer")
-            self.assertTrue(all(frame["v"] == 1 for frame in frames))
+            self.assertTrue(all(frame["v"] == 2 for frame in frames))
             self.assertTrue({"move", "look", "speak", "rest", "consume", "touch"} & {f["op"] for f in frames})
             for frame in frames:
                 self.assertIn("pose", frame)
                 self.assertIn("facing", frame)
+                # v2 carries the solved body: every bone and the seven face bones.
+                self.assertEqual(len(frame["bones"]), 39)
+                self.assertEqual(len(frame["face"]), 7)
             client.close()
         finally:
             bridge.stop()

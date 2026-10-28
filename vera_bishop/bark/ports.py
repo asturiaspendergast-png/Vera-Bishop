@@ -6,6 +6,7 @@ backend appears, it implements a port; no branch code changes.
 """
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any, Iterable, Protocol, runtime_checkable
 
 from .contracts import BodyState, Intent, Percept, PerceptSet, SenseName
@@ -48,9 +49,20 @@ class MemoryPort(Protocol):
         tags: Iterable[str] = (),
     ) -> str: ...
 
-    def recall(self, query: str, limit: int = 5) -> list[dict[str, Any]]: ...
+    def recall(
+        self, query: str, limit: int = 5, *, kind: str | None = None
+    ) -> list[dict[str, Any]]: ...
 
     def cycle(self, query: str, limit: int = 5) -> dict[str, Any]: ...
+
+    def ingest_folder(
+        self,
+        target: str | Path,
+        *,
+        scope: str | None = None,
+        dry_run: bool = False,
+        chunk_over_cap: bool = False,
+    ) -> dict[str, Any]: ...
 
     def count(self) -> int: ...
 

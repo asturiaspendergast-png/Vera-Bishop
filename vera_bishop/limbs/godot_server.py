@@ -13,9 +13,8 @@ import sys
 import tempfile
 import time
 
-from ..branches.memory.codex_bridge import CodexBridge
+from .. import build
 from ..sandbox.world import default_world
-from ..trunk.loop import VeraLoop
 from .godot_bridge import DEFAULT_HOST, DEFAULT_PORT, GodotBridge
 
 
@@ -42,7 +41,9 @@ def main(argv: list[str] | None = None) -> int:
         bridge.stop()
         return 2
 
-    vera = VeraLoop(default_world(), CodexBridge(args.home or tempfile.mkdtemp(prefix="vera-godot-")))
+    # The body should be driven by the same assembled agent the probes use:
+    # memory, lessons, adaptation, contradictions and association included.
+    vera = build(args.home or tempfile.mkdtemp(prefix="vera-godot-"), world=default_world())
     # Route avatar frames through the socket without changing the loop.
     original_send = vera.avatar._send
 

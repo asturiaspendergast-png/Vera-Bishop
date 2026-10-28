@@ -3,6 +3,939 @@
 Every entry states what changed, what proves it, and what it supersedes. A
 version that only says "improvements" is not a version.
 
+## 5.2.21 — 2026-10-28 · the codex engine catches up to 0.3.0
+
+The vendored memory engine was Codex Möbius 0.1.0. The 0.3.0 release of the same
+package arrived in the Drive intake folder (`Random find`, 2026-10-28) with three
+capabilities this tree did not have: concept-expanded retrieval, an explicit
+claim/evidence graph, and a typed artifact library. It also drops the chunked,
+byte-capped file reader that was added here, so the upgrade took the release and
+kept that one local file.
+
+Retrieval now expands a query through a curated concept map before scoring. The
+A/B is measurable because the baseline ranker is still in the package:
+`python -m vera_bishop.tools.codex_probe` searches the same two records for
+`recall` and reports **0 hits** with `LexicalRetriever` and **1 hit** with
+`ConceptExpandedRetriever`, matching on `archive`, `record`, `persistence` and
+`restart` with no shared query term. The same query through `CodexBridge` — her
+own port — returns the same hit, so this is the tick's path, not a class only
+the probe uses.
+
+The claim graph does not decide truth. A claim with one supporting and one
+contradicting link stays `unresolved` and reports `mixed evidence`; an explicit
+status change needs a written reason, keeps both stances visible, and records the
+prior state as a revision. A papyrus artifact refuses in-place body revision
+(`immutable_body`) while its lifecycle still moves `active → archived`.
+
+**Kept from this tree:** `vendor/veracodex/ingestion.py` stays the local chunked,
+capped reader (64 MB discovery cap over a 1 MB record cap). It is the file the
+0.3.0 archive lacks, and `test_codex_03.py` fails if a future copy replaces it.
+
+**What is wired and what is merely exported:** concept expansion is reached by
+every recall, including the tick's, because `MemoryService` builds it by default.
+`EvidenceGraph` and `CodexLibrary` are exported, tested and probed, but nothing
+in the tick calls them yet, and `EvidenceGraph` does not enforce memory scopes
+internally — it is deliberately not exposed to the QAZ persona until it does.
+
+**Tests:** `test_codex_03.py` adds eight; the 0.3.0 package's own 43 tests run
+green against the vendored copy; the full suite is 539 passed, 5 skipped;
+`recovery_smoke --check` exits 0 and `codex_probe` exits 0. The intake record,
+including what was read and what was skipped, is
+`catalog/INTAKE_2026-10-28_RANDOM_FIND.md`.
+
+## 5.2.20 — 2026-10-27 · QAZ teaches from the corpus, at the real prompt
+
+The persona repository had behaviour but no way to reach a student: no terminal
+builtin, no lesson citations from the ingested corpus, no prerequisite track,
+and a scope contract that only existed inside itself. This entry is the wiring.
+
+`vera_bishop/limbs/qaz.py` registers `qaz` in StitchRIP's own registry, beside
+`vera`. A turn goes through `qaz_persona.session.QazSession` — not a copy of it —
+and the printed turn carries the move, the citation and the `qaz-persona` scope
+label. `vera_bishop/leaves/stitchrip.py` attaches her when the shell boots; an
+absent persona checkout prints a note instead of stopping Vera's shell.
+
+Citations are resolved, never assembled. `qaz cite PROG-L0-01-01` names the
+stored pack record (`file:qaz_academy/lessons/programming/PROG-L0-01-01.md`,
+8,306 chars) and the `data/academy.json#part-0007-of-0029` chunk that contains
+the lesson id, with the part's stored character offsets (760386..760401). A
+lesson that is not in the record set is reported as not ingested.
+
+P05 ships as `qaz_persona/academy.py`: `Academy` walks the real 93-lesson
+programming graph from `data/academy.json` (360 lessons across four tracks),
+`personal_track` emits the order, and an unknown prerequisite or a cycle fails
+closed with the id in the message. Completion is a written record in her own
+`qaz-persona` scope — `qaz done PROG-L0-01-01` — and only that shortens the
+track. An ingested pack is availability, not mastery; treating the two as one
+emptied the track on the first test run, which is why they are separate.
+
+P04 is now enforced from both sides. `vera_bishop.limbs.qaz.ScopedSearch`
+holds an allow-list (`qaz-persona`, `qaz-academy`) and refuses `vera-bishop`
+before any query, with or without an explicit scope argument. The persona
+repository's `ScopedMemory` applies the same rule from its side.
+
+**Bug found and fixed:** `CodexBridge.count()` returned the codex file's total,
+so with the QAZ corpus in the same home `vera status` claimed 452 records as
+Vera's own. Counts are now scope-scoped (`records` = this bridge's scope,
+`records_in_codex` = the whole file). Vera reports 0 of 452 QAZ records; QAZ
+reports the 452 she may read.
+
+The lab stays off. Attaching an ROE no longer opens it (`lab_locked`), enabling
+is a separate typed act, and an action is refused until both exist — three new
+tests hold that line. The owner decision to have a lab at all is unchanged;
+this only stops the terminal from assuming it.
+
+**Measured:** `python -m vera_bishop.tools.qaz_probe --home /tmp/qaz_codex_full`
+prints the opening, one tutor turn, the resolved two-part citation, the 452
+readable records, a refused lab action (exit 2), refusal without an ROE after
+enablement, the simulator's two fixtures once enabled, and the `vera-bishop`
+refusal; exit 0. Full suite **531 tests, OK, 5 skipped** (22 new in
+`tests/test_qaz_binding.py`); `recovery_smoke --check` exits 0; the persona
+repository is **86 tests, OK**. Nothing was written into `qaz-academy`.
+
+## 5.2.19 — 2026-10-27 · over-cap text is streamed in parts, not lost
+
+The 256 KB per-file cap is correct for one codex record, but two generated QAZ
+files are larger than a record: `data/academy.json` is 3.46 MB and
+`site/index.html` is 3.31 MB. Skipping them was honest but incomplete, because
+the owner asked for every file. `ingest_chunked_text_file` now reads such a file
+in parts, and `--chunk-over-cap` is the explicit opt-in.
+
+The first pass validates the whole body (strict UTF-8, no NULs, every part
+below the codex's record cap) and hashes the parent; the second pass writes. A
+NUL therefore fails the file before any part exists. Each part stores its
+`part`/`parts`, exact `char_start`/`char_end`, its own SHA-256, the parent
+SHA-256 and the source label with `#part-0001-of-0029`, so a citation can name
+a part without pretending it is the whole file. Parts are independently
+idempotent; a changed file supersedes the older parts. Defaults are 120,000
+characters per part (at most 480 KB even for four-byte code points), 64 MB per
+file and 1000 parts. A file beyond either guard is reported as
+`too_large_to_chunk` or a failure, not silently truncated.
+
+The ordinary path is untouched when the flag is absent: the same file is still
+`over_size_limit`, not an implicit chunked read.
+
+**Measured on the full QAZ corpus, fresh codex** (`--chunk-over-cap`, 500 files,
+256 KB normal cap, 12 MB run budget): **397 files accepted, 10,132,172 bytes,
+57 parts, 452 records, 0 failed**; second run **397 files unchanged, 57 parts
+unchanged, 0 created, 452 records**. The two chunked files were 29 and 28 parts.
+The only skips were one empty file and two ignored directories. This supersedes
+the 5.2.18 figure of 395 files / 3,352,254 bytes, which skipped the generated
+pair.
+
+`tests/test_ingestion_bridge.py` grows to **19 tests** (five new: chunked read
+and re-run, opt-in behaviour, size guard, NUL-before-write, dry-run). Full Vera
+suite: **509 tests, OK, 5 skipped**. No binary, no weights, no PDF extraction,
+no host access; chunking is for oversized *text* only.
+
+## 5.2.18 — 2026-10-27 · she can be taught a folder, within two caps
+
+The codex could already store one allow-listed text file safely, but only its
+own command line could reach that reader. The port the loop holds,
+`CodexBridge`, had no ingest method, so teaching Vera a folder meant reaching
+around her memory branch into the vendor. `branches/memory/ingestion.py` is the
+missing port: discovery first, then one bounded write per file, with a stable
+report. `CodexBridge.ingest_folder` exposes it and
+`python -m vera_bishop.tools.ingest` is the host command.
+
+Two caps apply. `max_file_bytes` (default 256 KB) refuses one huge file;
+`max_total_bytes` (default 8 MB) refuses a long tail of merely-large ones. A
+file over either cap is counted under `skipped_by_reason`, never dropped
+silently. Symlinks, secret-like names, NUL bytes, non-UTF-8 bodies and
+extensions outside the codex allow-list are refused; content is stored and
+never executed. There is no clock and no thread: files are visited in sorted
+order, so the same tree produces the same report. Ingestion is an explicit host
+act, not a tick act, so a run cannot quietly rewrite her memory.
+
+**Measured on the QAZ Academy corpus** (`--scope qaz-academy`, max 500 files /
+256 KB each / 12 MB total): **395 files created, 3,352,254 bytes stored, 0
+failed**; second run **395 unchanged, 0 created**; records 395 → 395. Two
+generated files were over the per-file cap and are named in the report rather
+than lost: `qaz_academy/data/academy.json` (3.46 MB) and
+`qaz_academy/site/index.html` (3.31 MB); the lesson packs and docs that generate
+them were ingested. One empty file and two ignored directories were counted.
+
+Recall from that scope returns the charter, assessment and lesson pages; the default `vera-bishop` scope sees **0** of them,
+so the separation is real. The two QAZ Persona boundary documents were ingested
+into a separate `qaz-persona` scope (2 records).
+
+**The Drive folder named `Ai models to eat` was empty at read time.** Two
+listing methods returned zero children, so there was nothing to eat and nothing
+to skip there. Model weights are the wrong shape for this path in any case:
+`.gguf`, `.safetensors` and `.bin` are not on the text allow-list, and a real
+weight file would fail the size cap. Model cards, configs and vocabularies are
+text and can be ingested; inference is a runtime decision, not a memory import.
+
+The vendored reader had two real defects and one allow-list gap, all fixed:
+annotations used `Any` without importing it (invisible at runtime under
+postponed evaluation, but `typing.get_type_hints` raised `NameError`);
+`max_files_limit` was counted once no matter how many candidates were dropped;
+and the extensionless allow-list gained `VERSION`, without which a six-byte
+plain-text version file was refused while `README` and `CHANGELOG` were
+accepted. `MemoryPort.recall` now
+documents the `kind` keyword the loop already passes. Fourteen tests in
+`tests/test_ingestion_bridge.py` cover storage, re-ingestion, both caps, unsafe
+files, invalid UTF-8, dry-run, scope isolation, ordering, the loop's own port,
+the CLI's three exit codes and the annotation regression.
+
+No claim of learning gains and no claim that QAZ has a persona implementation:
+the persona repository says no code should be written until its tutor-versus-lab
+scope question is answered, and this version does not answer it.
+
+## 5.2.17 — 2026-10-27 · her own appearance spec, recovered from the 2023 self-image
+
+The legacy bucket's one Vera module with no live equivalent was
+`avatar_self_image.py`: a mood palette plus an appearance description, built on
+a mock personality with the biography hardcoded. `branches/expression/self_image.py`
+is the native rewrite. The biography comes from `root.identity` — the only layer
+allowed to state it — and the mood from `branches.affect.personality`, so the
+spec cannot drift from either. It is deterministic, has no clock, no state and
+no third-party dependency.
+
+The palette set keeps the seven recovered hex pairs and adds `content` and
+`alarmed`, because the live mood model has states the 2023 mock did not. An
+unknown mood falls back to neutral and says so (`fallback: true`) rather than
+inventing a palette. The original's procedural SVG preview is deliberately not
+ported: the renderer owns drawing, and a wrong preview is worse than an honest
+spec.
+
+It rides the tick, in three places that are asserted to agree:
+`AvatarController.protocol_message()` carries `self_image` beside `bones` and
+`face`; `TickReport.mobius["self_image"]` carries the mood, palette and
+appearance; `VeraLoop.state()["self_image"]` carries the full spec. The manifest
+names the module, and the package exports `MOOD_PALETTES` and `self_image_spec`.
+Ten tests in `tests/test_self_image.py` cover palette completeness, hex validity,
+root ownership, mood→palette difference, neutral fallback, determinism and a
+loop-level test that the frame, report and state carry the same spec.
+
+**The renderer now reads it.** `vera_bridge.gd` takes `self_image` off every
+frame, applies the palette as a 45% tint on the room's existing moonlight
+(`main.gd` puts the light in the `vera_palette_light` group) and publishes what
+it applied through `describe()`. A frame without `self_image`, or one with a
+malformed palette, falls back to the same neutral values as the Python side
+(`neutral`, `#6C7A89`, `#BDC3C7`). Nothing new is drawn and the rig is not
+touched.
+
+Godot 4.3 was installed in the workspace and the real scene was run headless
+against her loop: **exit 0**, 220 frames, 166 replies and arrivals, 5 poses,
+2.11 units moved, chest swing 2.6°, jaw swing 7.7°, and the palette observed in
+the scene as `content` / `#7FA87F` / light `#B2C7C5`. `tools/godot_live_check.py`
+now fails if no palette reaches the light or if a primary colour is not one of
+the Python palettes. No rendered frame was inspected: headless still means no
+display, so materials and shadow appearance remain visually unverified.
+
+Nothing in the tick's decisions changed.
+
+**Recorded, not changed:** `Personality._label` tests `joy > 0.25 → content`
+before the playful branch, so `playful` is unreachable. Its palette is kept; the
+label ordering is a separate decision because changing it would relabel her
+moods.
+
+## 5.2.16 — 2026-10-26 · one tick, one commit; a point is trusted only while true
+
+The remaining half of the crash story, plus the owner's trust rule for
+remembered points.
+
+**Atomic commit.** `trunk/commit.py` stages every store the tick writes into
+`tick.json` and renames it once. That rename is the commit point: before it the
+tick did not happen, after it the tick cannot be lost. The ten files are then
+written from the staged text and the journal is cleared. A crash during the
+apply leaves the journal, and `vera_bishop.build()` replays it before opening
+any store. Applying the same journal twice is byte-identical, because each
+entry is a snapshot rather than a delta.
+
+The old lost-tick window is now measured instead of argued: the apply is cut
+between `body.json` and `memory_lifecycle.json`, the body reads tick 11 while
+memory reads 10 and none of tick 11's records are on disk. Reopening replays
+ten stores, both clocks read 11, and tick 11's three life records are present.
+That is the failure 5.2.14 documented and could not close.
+
+The journaled set is `causal.json`, `body.json`, `memory_lifecycle.json`,
+`reinforcement.json`, `adaptation.json`, `association.json`,
+`contradictions.json`, `consolidation.json`, `intentions.json` and
+`points.json`. Adaptation, association and contradictions stop autosaving when
+a loop owns a journal; consolidation runs with `persist=False` so a summary
+cannot outlive the records it cites. The render is the same
+`json.dumps(indent=1, sort_keys=True, ensure_ascii=False)` each store uses, so
+the existing `causal.json` byte-identity guarantee still means what it meant.
+The Codex is deliberately **not** journaled: it is a live SQLite database with
+its own transactions, and staging an open database would be a copy, not a
+commit.
+
+**Point ledger.** `branches/memory/points.py` records where a subject was and
+the last flag she set on it: `known:true` or `known:false`, with `deceived` and
+`reverified` as history tags. Trust is exactly the last flag being true; a
+point flagged false is never trusted, and a point with no record is not trusted
+either. `check()` falsifies a trusted point only when she is standing within
+0.75 of it and the world's **raw transduction** does not deliver the subject —
+absence from a capped `PerceptSet` is not absence from the room. The first
+measurement found that bug: the kettle was flagged missing because five more
+salient objects filled the sight organ while it stood within arm's reach.
+
+Derivation may now propose a `move` goal for a summary whose subject is out of
+sight when the point is trusted. `GoalLedger.due` and `advance` take the
+trusted points; the executive follows a recollection cue only for a trusted
+subject. When a trusted point is found empty the flag flips, any move goal to
+it is abandoned immediately, and the objection is said once (executive rule 4d:
+`speak`, target `deception`). Taste now carries the cup's point, so a substance
+can be remembered where it was; that is what makes a true→false point possible
+without inventing a moving world.
+
+**Measured.** `python -m vera_bishop.tools.tick_commit_probe`:
+
+```
+steady                3 ticks, 10 stores staged and applied, cleared=True
+  store clocks        body=3 memory=3 intentions=3
+crash                 cut after body.json, before memory_lifecycle.json (crashed=True)
+  journal             tick 11, 10 entries, left in place
+  mixed on disk       body=11 memory=10 intentions=11
+  memory at tick 11  0 records on disk (this is the old lost-tick window)
+recover               build() replayed 10 stores, ok=True, cleared=True
+  aligned             body=11 memory=11 intentions=11 resumed=11
+  memory restored     tick 11: 3 records
+  journal             present=False
+replay again          byte-identical=True
+```
+
+`python -m vera_bishop.tools.point_trust_probe`:
+
+```
+observed              26 ticks, cat ['known:true'] at (3.1, 2.0)
+  summary             {'support': 9, 'last_tick': 9}
+goal while true       move:cat:26  remembered=True
+cat leaves            she walks to the remembered point
+  objection           tick 27 speak -> 'cat was there when I last looked, and it is not there now. Something moved it and did not say so. This is grand altogether.'
+  flag                ['known:false', 'deceived'] (was tick 26, falsifications=1)
+  pending             None (an objection is said once)
+goal while false      none  remembered=False
+restart               tick 28, flag=false ['known:false', 'deceived']
+cat returns           ['known:true', 'deceived', 'reverified'] at (4.0, 1.0)
+goal after reverify   move:cat:29  remembered=True
+note                  the default sandbox does not remove things, so the probe takes the cat out
+```
+
+**Proof.** `tests/test_tick_commit.py` (13 tests): staging is one rename, a
+cut-short apply is recovered, replay is byte-identical, a corrupt or
+future-version journal is kept and refused, entry names cannot escape the home,
+the loop's render matches every store's own `save`, a crash before staging
+changes nothing, and the recovered tick is not replayed.
+`tests/test_point_trust.py` (23 tests): the flag transitions, no falsification
+from across the room, presence underfoot, re-verification keeping the lie in
+the tags, one objection per falsification, restart persistence, trusted and
+untrusted derivation, goal due/abandonment, and the executive's cue gate. Full
+suite: **480 tests, OK, 5 skipped**. Two `test_body_persistence` tests were
+rewritten to the new contract (their scenario — a save failing after the body
+commit — no longer exists); their guarantees are stronger, not weaker: the
+committed tick is recovered rather than replayed, and an uncommitted tick still
+replays its burn exactly once.
+
+## 5.2.15 — 2026-10-26 · intentions from her own history
+
+Consolidation wrote summaries and the executive used them passively — a
+familiar thing stopped being a destination — but nothing ever asked her to *do*
+anything with what she had learned. The ledger existed and stayed empty unless a
+host filled it, so a default run still reacted to the room instead of pursuing
+anything.
+
+**Derivation.** `GoalDerivation` in `branches/action/goals.py` turns a summary
+into at most one intention per tick. The rule is total and small: support at
+least 5 (the consolidator's own floor), last seen within 60 ticks, the subject
+visible **now**, never a subject already open, never an event label
+(`warning`, `memory`) or a namespaced one (`room:window`). Support wins ties,
+then recency, then name. A used subject cools down for 120 ticks; the ledger's
+three open slots are the hard bound. `look` when it is within reach, `move`
+when it is not.
+
+**On by default.** `build(..., derive_goals=True)` is the default; a host can
+pass `derive_goals=False` to get the purely reactive run the previous
+measurements were taken on. The derived goal is offered by rule 4d exactly like
+a host's, so it cannot reach past reinforcement's gate or a causal demotion.
+
+**Where it happens.** The loop derives after consolidation on the same tick,
+so memory proposes on tick N and the ladder acts on tick N+1. Deriving every
+tick from the persisted summaries is also the recovery path: goals are the last
+store in the commit order, so a crash between the body commit and
+`intentions.json` can lose the write — the next tick re-derives the intention
+from the summaries that survived. Progress increments are guarded by the tick,
+so a replay cannot double-count them.
+
+**Measured.** `python -m vera_bishop.tools.goal_derivation_probe --ticks 20`:
+
+```
+derive                2 summaries after 20 ticks
+  sample              [('cat', 9, 9), ('lamp', 10, 9)]
+  first derived goal   move:lamp:12
+                      action=move target=lamp
+  first pursued        tick 13  move lamp
+                      goal: check on lamp (known from 10 sightings) (source consolidation)
+  derived clock        {'cat': 13, 'lamp': 12}
+restart               resumed at 12  derived before 1 -> after 1
+  clock               {'lamp': 12}
+  restored             move:lamp:12       open      deadline 52
+  pursued              tick 15  move lamp
+  pursued              tick 17  move lamp
+lost goal write       derive tick 12  on disk ['move:lamp:12']
+  after restoring     0 derived goal(s) survive; re-derived at tick 13
+  re-derived+pursued   tick 15  move lamp
+  re-derived+pursued   tick 17  move lamp
+derivation off        2 summaries, 0 derived, counts {'open': 0, 'done': 0, 'abandoned': 0}
+```
+
+The restart was taken on the derive tick itself, so the restored goal is still
+open and the pursuit shown is genuinely after the reopen. The lost-write case
+is simulated by restoring the pre-derive `intentions.json` while the summaries
+and body stay on disk.
+
+**Proof.** `tests/test_goal_derivation.py` (11 tests): the selection rule, the
+one-per-tick bound, the ledger bound, stale/invisible/thin refusal, event and
+namespaced labels, cooldown expiry, a default run that forms and pursues a
+memory-sourced goal, the derivation-off control, restart persistence with the
+derivation clock, lost-write re-derivation, and replay-safe progress. Full
+suite: 444 tests, OK, 5 skipped. The reactive baseline test in
+`test_goals.py` now builds with `derive_goals=False`; its assertion is
+unchanged, only its scope.
+
+**Limits.** Derivation can only propose a subject that is visible on the tick
+it runs, because the ledger deliberately refuses coordinates it has not
+perceived; a memory of something out of sight waits instead of sending her to a
+remembered point. A derived goal occupies one of the three slots, so a host
+that seeds intentions later may find the ledger full. And a goal that is
+repeatedly derived and never completes still ends as `abandoned` at its
+deadline rather than becoming a permanent intention.
+
+## 5.2.14 — 2026-10-26 · a body that survives the process
+
+Until now only her mind persisted. `build()` created `BodyState(x=1.0, y=1.0,
+energy=0.85)` and a fresh `Anatomy` on every launch, so a burn survived as
+evidence and as a lesson but not as a limp: a restarted Vera woke where she had
+never been, with a full battery and no scars. This pass makes the body a
+persisted fact and gives the tick a commit point.
+
+**`body.json`.** `branches/expression/body_store.py` holds `BodyStore`: the
+committed tick, the six body fields, the injury list with absolute heal ticks,
+and the actuator clock. Healing is scheduled against that clock, so restoring
+the injuries without it would leave a sprain waiting forever for a tick the new
+process has already passed. The write is a temporary file and one `os.replace`;
+format version 1 is refused rather than half-read.
+
+**The save order is a crash contract.** `VeraLoop.tick` now writes: (1) causal
+evidence, which is keyed by `(source, timestamp, polarity)` and de-duplicated;
+(2) the body commit; (3) lifecycle, reinforcement and goals. Reinforcement is
+deliberately *after* the commit, because it is a rate update rather than a fact
+about one tick and a replay must not apply it twice. A crash before (2) leaves
+the evidence on disk and re-runs the tick from the previous body; the replay may
+choose differently — habituation, the lattice and "recently seen" are per-run by
+design — but the record is neither lost nor doubled. A crash after (2) loses
+that tick's memories, never its body: the next launch adopts the committed tick
+instead of replaying it.
+
+**Measured.** `python -m vera_bishop.tools.body_probe --ticks 10`:
+
+```
+restart               ticks 11 -> resumed at 11
+  body before         {'x': 1.4727, 'y': 1.2629, 'energy': 0.81, 'pose': 'walk'}
+  body after          {'x': 1.4727, 'y': 1.2629, 'energy': 0.81, 'pose': 'walk'}
+  identical           True
+  pain                0.288 -> 0.288
+  sprain healed_at    tick 39  healed after restart: True
+crash after commit    settled 10  body 11  memory 10
+  resumed at          11  adopted commit=True  next tick 12
+crash before commit   burn tick 2  evidence on disk 1
+  replay              tick 2 speak  evidence 1
+  causal.json         88e392c1d0289634  unchanged by replay: True
+```
+
+Note the third scenario: the uncommitted tick is replayed and chooses `speak`
+rather than the `touch` that burned her in the first attempt. That is expected
+and is why the claim is about the record, not about reproducing the decision.
+
+**Proof.** `tests/test_body_persistence.py` (7 tests): position/energy/pose and
+the tick counter across `build(home)`; a fracture and a sprain restored with
+their schedules, the sprain healing on its original date after the restart; a
+fresh home keeping the defaults and writing nothing until the first tick;
+byte-identical repeat commits with no `.tmp` left; a newer format refused; and
+both crash paths above. Full suite: 433 tests, OK, 5 skipped. Fresh homes are
+unchanged apart from the file appearing after the first tick.
+
+**Limits.** The stores are still separate files, so a crash between the commit
+and the lifecycle write loses that tick's memory records; only the body, the
+tick clock and the causal evidence are ordered against each other. A single
+atomic multi-store commit is not implemented. `GODOT_BIN` is unset here, so no
+in-engine check ran: the Godot body receives the same frames as before and
+nothing in the bridge changed.
+
+## 5.2.13 — 2026-10-26 · something to be doing
+
+Until now every rule in the executive reacted to the current tick. The agent
+could describe, learn and refuse, but it was never *in the middle of* anything.
+This pass adds standing goals: up to three intentions, each with a source, a
+precondition and a window, consulted after survival and social obligations and
+before exploration.
+
+**The ledger.** `branches/action/goals.py` holds `StandingGoal` and
+`GoalLedger`. A goal names one subject, one of two actions, where it came from
+and when it stops being worth pursuing. The identity is
+`action:target:created_tick`, so adding the same goal on the same tick is one
+intention and a replay cannot resurrect a finished one. A fourth open goal is
+refused rather than queued; closed history is bounded at 64 and open goals are
+never pruned.
+
+**Only look and move.** The ledger rejects any other action outright, including
+when reading a stored file. An intention can therefore never bypass
+reinforcement's reliability gate or the scaffold's causal demotion: those gates
+protect contact, and goals are not allowed to contact. This is a structural
+limit, not a convention.
+
+**Due means actionable.** A goal is offered to the executive only when energy is
+at least 0.25 (below that it waits; rule 1 still rests her below 0.2), its
+subject is visible, and — for a move goal — it is farther than 0.6 away. A
+`look` goal completes when it is actually looked at; a `move` goal completes on
+arrival, however she got there. A goal still open past its deadline is
+abandoned on the tick clock, and the record says so; nothing is silently
+dropped. Pursuit counts as progress for telemetry, but the window is fixed:
+a cheap intention that expired is re-added, not extended forever.
+
+**Where it sits.** Rule 4d in `executive.decide`, after exhaustion, conflict and
+threat (1–3) and after voice, rehearsal and warning (4–4c), before novelty and
+every exploration rule (5 onward). The loop advances the ledger after the body
+has acted, passing `pursued` only when the intent reached `EXECUTED`, so a
+rejected action is not progress. It is saved to `intentions.json` every tick
+and reopened by `build()` with deadlines and progress intact. Per-tick telemetry
+is `TickReport.mobius["goals"]`; state is `state()["goals"]`.
+
+**The stock loop starts empty.** A host seeds up to three intentions; inventing
+her purposes for her is the decision this pass was meant to make explicit, not
+to smuggle in. A test runs 15 ticks on two default worlds and asserts the
+action/utterance stream is unchanged with no goals.
+
+**What proves it.** `tests/test_goals.py` — 17 tests. The loop-level difference
+uses two identical homes and a room with one visible object out of reach: after
+the novelty look is spent, the goal branch looks at the coin because of the
+goal, while the control moves toward it — same tick, same world, the ledger the
+only difference. Restart: a move goal is still open with the same deadline,
+the next tick still cites it, and it closes on arrival. Abandonment: an
+unreachable look goal is refused at the deadline and never pursued. The dump:
+
+```
+python -m vera_bishop.tools.goal_probe
+ tick 1 look coin goal=look:coin:0 ... completed look:coin:0
+ tick 2 move coin goal=move:coin:0
+ tick 3 move coin goal=move:coin:0 ... completed move:coin:0
+ tick 4 touch coin — her own choice again
+ tick 6 abandoned look:ghost:3
+ after restart {'open': 0, 'done': 2, 'abandoned': 1}
+```
+
+One test stub changed: `AlwaysSpeak` in `tests/test_memory_lifecycle.py` now
+accepts the `goals` keyword the loop passes. It still always speaks; no
+assertion was weakened.
+
+**Limits.** Goals are subject-only: there is no room goal and no sub-goal, one
+goal is pursued per tick, and a goal needs the subject in view rather than a
+remembered coordinate. They start empty by default. Nothing here changes the
+reliability gate, the causal demotion or the exploration rules; it only gives
+the ladder something to do before curiosity speaks.
+
+**Proof.** `python -m unittest discover -s vera_bishop/tests -t .` — 426 tests,
+`OK (skipped=5)`, 17 of them new. `python -m
+vera_bishop.tools.recovery_smoke --check` reports the archive audit current.
+`GODOT_BIN` is unset, so no in-engine run was done; the change is inside the
+Python tick.
+
+## 5.2.12 — 2026-10-26 · one tick, one observation
+
+5.2.11 recorded a replay hole in its own limits. Diagnosing it changed the
+shape of the fix, so both the finding and the guard are recorded here.
+
+**The diagnosis, corrected.** `VeraLoop.tick` saves in the order lifecycle →
+reinforcement → scaffold (`trunk/loop.py:514`, `:516`, `:519`). A crash between
+the first and last leaves `memory_lifecycle.json` at tick N while `causal.json`
+still holds N−1. On restart `tick_count` is the lifecycle tick, so the next
+tick is N+1: the burn at N is **lost**, not repeated. Reproduced on disk:
+lifecycle tick 2, causal timestamps `[]`, restart resumes at 2, no burn link and
+no demotion. So the shipped loop's window under-suppresses; it does not
+double-count.
+
+**Where the duplicate is real.** It needs the same observation presented to a
+model that already holds it: a caller replaying a tick against a reopened
+store, an in-process retry, or any future reordering of those three saves.
+Measured before the guard: observing the same harm = 18 J tick twice raised the
+link's support from 0.73 to 1.46, strength from 0.422 to 0.593, and the demotion
+from 24 to 34 ticks — one burn, ten extra ticks of caution.
+
+**The guard.** Evidence identity is `(source, timestamp, polarity)` — the
+channel that saw it, the tick it happened on, and which way it pointed.
+`CausalRelationship.add_evidence` returns `False` for an identity it already
+holds; `CausalModel.observe` then leaves the relationship untouched. A store
+written before the guard is repaired on open: `from_dict` keeps the first
+occurrence, drops the double-count from `observations` and recomputes the
+estimate. The on-disk schema is unchanged at version 1; no migration, and an
+unknown version is still refused. Support and opposition at the same tick are
+different observations and both survive.
+
+**Proof.** `tests/test_causal_persistence.py` — 11 tests, 5 of them new: the
+same tick twice equals one observation (same strength, same expiry at age 24,
+byte-identical `to_dict`); burn → save → reopen → re-observe → save produces
+byte-identical `causal.json` and no `.tmp`; a later burn at tick 40 is still
+recorded and lengthens the window; a file containing duplicate evidence is
+collapsed on open and stays stable on the next save; contrary evidence at the
+same tick is not mistaken for a replay. The loop-level restart divergence test
+from 5.2.11 passes unchanged.
+
+**Limits.** The crash window still loses one tick of causal evidence; the guard
+stops duplicates, it does not repair a missing observation. Evidence is capped
+at 32 entries per link, so an observation older than the retained window can be
+recorded again if replayed — the alternative is an unbounded ledger. The
+channel's redundancy with reinforcement's 0.4 contact gate is unchanged.
+
+**Proof totals.** `python -m unittest discover -s vera_bishop/tests -t .` —
+409 tests, `OK (skipped=5)`, exit 0. `python -m
+vera_bishop.tools.recovery_smoke --check` — archive audit current, exit 0.
+`GODOT_BIN` is unset, so no in-engine run was done; the change is inside the
+Python tick.
+
+## 5.2.11 — 2026-10-26 · the lesson outlives the process
+
+5.2.10's one steering channel forgot everything on exit: a restart re-learned
+`touch:kettle -> harm` only by being burned again. This pass gives the causal
+model a home, and proves the demotion still fires across a real restart.
+
+**What persists.** `CausalModel.save()` writes the whole model — every
+relationship and the dated evidence behind it — to `causal.json`, through a
+temporary file and `os.replace`. `CausalModel.open(home)` restores it without
+touching the timestamps, and `build()` hands the reopened model to
+`ScaffoldCognition`. Only the causal model is persisted: the concept network,
+cell field, working set, plan and hypotheses are a reading of the current run,
+not a lesson, and restoring them would make a restart replay old attention
+instead of looking at the room she is in now.
+
+**The clock is not reset.** Evidence keeps the tick numbers it was observed
+with, and the restored scaffold is queried at the loop's current tick
+(`state()` now passes it). Measured from the committed arithmetic: a link saved
+from a harm = 18 J observation at tick 10 is still demoting at tick 34 and has
+expired by 35, exactly as it would have before the restart.
+
+**What proves it.** `tests/test_causal_persistence.py` — 6 tests: the model
+round-trips with its evidence and source notes; save/load/save is byte-identical
+and leaves no `.tmp`; a future format version is refused rather than misread;
+decay resumes at tick 34 and is gone at 35 after a reopen; `reset()` forgets
+the lessons *and* keeps writing to the same address (dropping it would let a
+restart resurrect what was deliberately dropped); and a loop test where two
+copies of one home differ only by `causal.json`. In the measured run both look
+at tick 3; at tick 4 the restored home demotes `touch:hearth_stone` and looks
+while its twin touches the stone and takes 18 J again. The action streams are
+asserted equal up to the divergence, so the file is the only difference.
+
+**Limits.** Still one channel, still one pair at a time, still no suppression
+of movement. A crash between the lifecycle save and the causal save can drop
+one tick of causal evidence (the restart resumes past it), and a replayed
+observation would count twice (both corrected and guarded in 5.2.12). The
+channel remains redundant with reinforcement's own 0.4 contact gate in the
+shipped default, as measured in 5.2.10; persistence does not change that.
+
+**Proof.** `python -m unittest discover -s vera_bishop/tests -t .` — 404 tests,
+`OK (skipped=5)`, 6 of them new. `python -m
+vera_bishop.tools.recovery_smoke --check` reports the archive audit current.
+`GODOT_BIN` is unset in this workspace, so no in-engine run was done; the change
+is inside the Python tick.
+
+## 5.2.10 — 2026-10-26 · one recovered signal is allowed to change a choice
+
+5.2.9 ran the cognition scaffold as telemetry. It could describe a tick and
+change nothing. This pass gives it exactly one way to alter behaviour, and
+records where that way is redundant.
+
+**The channel.** A harmful contact writes a second causal link, keyed by action
+and subject — `touch:kettle -> harm`, `consume:tea -> harm` — alongside the
+existing subject-to-outcome link. While that link is supported and young enough,
+`ScaffoldCognition.suppressions()` returns a bounded `suppress` signal for that
+exact pair, with strength, age and an expiry tick. The executive may skip that
+candidate, and skipping is all it can do: the ladder falls through to the next
+rule it already had, so no action is invented. Only `touch` and `consume` are
+covered, because those are the only actions this world can answer with injury.
+
+**It decays.** Strength multiplies by `1 - age / 60` and the signal stops
+demoting below 0.25, so one bad touch is not a life sentence. Measured from the
+committed arithmetic: a single 8 J burn is demoted for 21 ticks, 18 J for 24,
+60 J for 29; a second harmful observation restarts and lengthens the window;
+opposing evidence withdraws it. No wall clock, no randomness, no new
+dependency.
+
+**Measured redundancy, kept in the record.** A first burn also drives
+reinforcement's estimate for that pair to 0.3875 (`touch`) or 0.35 (`consume`),
+below the executive's 0.4 contact gate. In the shipped default she therefore
+already refuses the repeat before the demotion is consulted: the frame reports
+the signal as `offered` and `demoted` stays empty. The channel decides only
+while that estimate is neutral, which is why the loop-level test holds it
+neutral in both branches — otherwise the test would prove reinforcement works,
+not that this channel does. That is stated in the test itself, not just here.
+
+**What proves it.** `vera_bishop/tests/test_causal_suppression.py` runs the real
+loop in a one-object room where touching the object burns her. Same scenario,
+same ticks, causal evidence the only difference: with the link she looks, with
+it cleared she touches and is burned again; the demoted branch's choice is
+exactly the one she takes when the candidate was never available; a signal on a
+subject no rule offers changes nothing; and with no repeated candidate a
+25-tick default-world run is unchanged, with zero demotions fired. Expiry,
+renewal and contrary evidence are tested on the clock directly.
+
+The one interface change outside the new code is a test stub: `AlwaysSpeak` in
+`tests/test_memory_lifecycle.py` now accepts the `suppressed` keyword the loop
+passes. It still always speaks.
+
+**Not done, deliberately.** No general influence framework, no new cognition
+module, no persistence for the causal model at that time (a restart re-learned
+by contact; superseded in 5.2.11), no suppression of movement, and no override
+of a safety limit or a Möbius refusal. The Android route is untouched.
+
+**Proof.** `python -m unittest discover -s vera_bishop/tests -t .` — 398 tests,
+`OK (skipped=5)`, 5 of them new. `python -m
+vera_bishop.tools.recovery_smoke --check` reports the archive audit current.
+`GODOT_BIN` is unset in this workspace, so no in-engine run was done; the change
+is inside the Python tick.
+
+## 5.2.9 — 2026-10-26 · the cognition scaffold runs instead of sitting in a folder
+
+Modules 068 and 070–079 were recovered as placeholders. Three of them were
+true stubs (`causal.relate()` returned strength 0.0, `prediction.predict()`
+returned `None`, `reasoning.infer()` concluded `None`); the rest stopped before
+the thing their name says. All eleven now have real implementations in
+`vera_bishop/branches/cognition/`, and one deterministic pass per tick uses
+them. 069 `attention` was already real and is unchanged.
+
+**What each module does now.** 070 is a bounded, evidence-counted causal model:
+`relate()` proposes, `observe()` adds dated support or opposition, strength is
+`(support − opposition) / (support + opposition + 1)`, confidence is bounded,
+relationships can be `CONTESTED` or `REFUTED`, and `to_dict`/`from_dict`
+round-trip. 071 is a seeded leaky local-interaction field with synchronous
+neighbours. 072 links labels by co-occurrence and spreads one hop of activation.
+073 keeps ranked hypotheses with diminishing support and explicit prune.
+074 returns hold/verify/accept/reject with written reasons, and is explicitly
+not a confidence guarantee. 075 is a bounded plan that advances, completes and
+abandons. 076 is a damped level/trend forecast with an error EMA. 077 is
+forward chaining over explicit `Rule` objects, with a fired-rule trace and
+negation handling. 078 reads either lattice vocabulary. 079 is tick-clocked
+working memory with visible eviction — no `time.time()` anywhere in the new
+modules.
+
+**One pass, advisory only.** `branches/cognition/scaffold.py` runs the set once
+per tick after the executive has chosen its action and publishes a
+`ScaffoldFrame` on `TickReport.mobius["scaffold"]` and `state()["scaffold"]`.
+A real four-tick run reports `dominant='cat'`, six working labels, 256 field
+cells, a next-tick energy forecast of 0.834 from four samples, the hypothesis
+`cat is present` at 0.586, verdict `verify`, and `be_cautious` from four fired
+rules. The pass does not select an action, rewrite a claim or bypass Möbius.
+Giving it the wheel is a separate decision and is not claimed here.
+
+**Proof.** `python -m unittest discover -s vera_bishop/tests -t .` — 393 tests,
+`OK (skipped=5)`, including 26 new tests in `tests/test_cognition_scaffold.py`
+for per-module behaviour, the 068 export registry, manifest agreement,
+determinism, and four real loop ticks. `python -m
+vera_bishop.tools.recovery_smoke --check` reports the archive audit current;
+the archive still holds its placeholders because the tool measures
+`archive_extract/vera_core_v1`, and its output now says that the live
+implementation is elsewhere. One pre-existing count was corrected while doing
+this: the tool recorded each placeholder one line longer than the file is, and
+its 069 entry described a complete 115-line attention module as a 23-line
+placeholder. The ten line counts now use `len(text.splitlines())`, the 069 entry
+says the recovery is missing the file rather than the code, and the single
+affected assertion in `tests/test_recovery_smoke.py` was corrected from 4 to 3
+without loosening it.
+
+**Still absent.** No learned semantics (concepts are labels and weights, not
+embeddings), no persistence for 071, shallow plans without preconditions, and
+079 is separate from the trunk's older `branches/memory/working.py`. The full
+inventory and limits are in `catalog/VERA_COGNITION_SCAFFOLD_INVENTORY.md`.
+
+## 5.2.8 — 2026-10-26 · three more recovered behaviours join the tick
+
+5.2.7 wired consolidation and made the room able to hurt her, but five engines
+were still "recovered but unwired", and a semantic summary sat in the Codex
+steering nothing. This pass wires the three that can change a decision without a
+wall clock — adaptation, association and contradiction — and makes one summary
+change what she does.
+
+**Adaptation (105) is a rewrite, not an import**
+
+`branches/learning/adaptation.py` keeps one bounded parameter, `exploration`,
+which the executive actually reads. Harm lowers it by 0.12, and by another 0.06
+when the impact is 30 J or more; an ordinary success raises it by 0.002 and a
+successful contact by 0.02; values stay inside [0.05, 0.95]. The recovered
+module 105 timestamps with `time.time()`, so it is not imported — a behaviour
+that moves with the wall clock cannot be replayed. The same tick is applied
+once. `adaptation.json` is replaced atomically and `build()` restores it.
+
+**Association (106) is a rewrite**
+
+`branches/cognition/association.py` counts subject → outcome links from actions
+that reached out of her body and got an answer. Duplicate ticks do nothing; at
+most 256 links are kept, and the weakest is evicted first. Painful outcomes
+(`burn`, `cut`, `bitter`) are what the executive is allowed to warn about, which
+is why she can warn while reinforcement separately learns to avoid. Links are
+saved to `association.json` and restored by `build()`.
+
+**Contradictions (108) is a rewrite**
+
+`branches/cognition/contradiction.py` holds a claim open after a forward and
+reverse traversal disagree. A repeated tick does not double-count; two verified
+traversals close it. The journal is written to `contradictions.json`. While a
+claim is open the executive refuses to act on it and says why — `I have clear
+two ways` — instead of silently looking at the room.
+
+**Checkpoints (107) and entity identity (109) stay unwired, deliberately.**
+The loop already persists its state and the checkpoint engine would only write a
+second copy with no observable effect. Entity identity resolves aliases
+("Tom", "Thomas", "the user"); this world's labels are already canonical, so
+wiring it would add a table and no behaviour. Neither is pretended to be
+integrated.
+
+**A consolidated summary now changes a choice**
+
+`known_subjects()` reads the subjects of consolidated semantic records. The
+executive will not walk toward a thing it has already made familiar, so a
+summary is a decision input, not a museum exhibit. The test builds a real loop,
+waits for the tick-12 summary, and shows the same percept set choosing the
+unfamiliar subject once `known` is supplied.
+
+**Entry points that run her live use the full assembly.** `leaves/headless.py`
+and `limbs/godot_server.py` now call `build(home)`, so the version watched on
+screen has memory, adaptation, association and contradictions, rather than a
+bare loop that happened to import.
+
+Measured, with the command that reproduces every line:
+
+```bash
+python -m vera_bishop.tools.wiring_probe --ticks 40
+```
+
+```
+normal run            40 ticks
+adaptation            0.55 -> 0.24 (40 updates)
+actions               {'consume': 1, 'look': 2, 'move': 28, 'speak': 5, 'touch': 4}
+association links     5 {'tea': 'burn', 'kettle': 'burn', 'knife': 'cut'}
+warnings              4
+  tick   3  'tea has burned me before; I will keep my distance.'
+  tick   6  'kettle has burned me before; I will keep my distance.'
+  tick  10  'knife has cut me before; I will keep my distance.'
+contradictions        open 0, closed 0 (none in this circuit)
+summaries / known     9 / ['cat', 'knife', 'lamp'] (first used at tick 13)
+lessons               {'consume@tea': 0.35, 'touch@knife': 0.3875}
+
+after restart
+tick clock            48
+adaptation            {'exploration': 0.24} -> {'exploration': 0.256}
+association           {'kettle': 'burn', 'knife': 'cut', 'tea': 'burn'} (5 -> 5 observations)
+open conflicts        0
+consume@tea           0.35 (0 attempts in 8 ticks)
+
+forced Möbius disagreement
+  tick 1  provisional speak    Tom           open 0 closed 0
+  tick 2  conflicted  speak    contradiction open 1 closed 0
+  tick 3  verified    speak    contradiction open 1 closed 0
+  tick 4  verified    consume  tea           open 0 closed 1
+```
+
+The association count staying at 5 after restart is honest: the eight resumed
+ticks contain no contact, so there is nothing new to link. The restored warning
+fires at tick 42 from the link learned before the restart, which is the
+behaviour that matters. The Godot headless check was **not run**: `GODOT_BIN` is
+unset and no Godot binary is installed in this environment.
+
+The suite went 343 → **367 tests** (24 new), and no existing test was weakened
+or deleted.
+
+## 5.2.7 — 2026-10-26 · repetition became a claim, and the room can say no
+
+5.2.6 made every recovered module run. Running is not the same as being used:
+the Codex still stored `saw lamp` sixteen times without noticing it was the same
+lamp, nothing in the sandbox could refuse an action, and every lesson was
+rebuilt from neutral at launch. This pass closes those three gaps.
+
+**Consolidation is a projection, not a deletion**
+
+`branches/memory/consolidation.py` reads the life store every twelve ticks. A
+subject qualifies when it appears at least five times, across at least three
+ticks, with mean salience at or above 0.35 and a score at or above 0.5. The score
+is stated, not hidden: `0.6 × min(1, support / 10) + 0.4 × mean salience`. One
+`semantic` record is then written with the subject, the count, the tick window,
+and up to eight evidence ids. The originals stay byte-identical; evidence is
+consumed once, and `consolidation.json` makes a restart idempotent.
+
+The engine is a rewrite of recovered module 103, not a copy. The gate has the
+same shape; the timestamps do not, because 103 uses `time.time()` and a memory
+that moves with the wall clock cannot be replayed. The recovered module remains
+the reference and is still exercised by `tools/recovery_smoke.py`.
+
+Measured, 60 ticks, the command below:
+
+| Measure | Value |
+|---|---|
+| consolidation passes | 5 |
+| summaries | 11 |
+| source records cited | 147 |
+| summary bytes | 739 |
+| source bytes / summary byte | 7.32 |
+| mean support per summary | 13.36 |
+| sample | `repeatedly saw: lamp — 8 times between tick 46 and tick 53` |
+
+**The room can say no**
+
+`Thing` gained `heat`; `World.apply` returns a typed `Outcome` with a sentence,
+an energy delta, and at most one impact. The tea starts at 0.92 and burns on the
+first sip (8 J, energy −0.02); a burned cup is set down rather than deleted, and
+cools 0.005 per tick. The kettle is 0.92 hot to the touch. The knife is sharp:
+60 J to `wrist_r`, and the existing anatomy decides the grade — the measured run
+produced a **grade-1 sprain healing at tick 36**. Only the world calls
+`avatar.injure()`; her own motor commands are still clamped and can only be
+refused, never torn.
+
+`ActionResult` gained additive `harm` and `injuries` fields. An action that
+achieved its aim can now also have hurt, which is what makes the reinforcement
+signal truthful.
+
+**A lesson survives the process**
+
+`Reinforcement` saves to `reinforcement.json` with an atomic replace on every
+tick and is restored by `build()`. Consequences are learned about the *thing*,
+not only the action kind: `consume@tea` falls from 0.5 to **0.35** after the
+burn, and `touch@knife` to **0.3875**. The executive refuses an action whose
+specific estimate is below 0.4, so the cup is left alone even after it cools.
+From the same home, a new process starts at 0.35 and performs **0 consumes in 12
+ticks**.
+
+**Proof**
+
+```bash
+python -m vera_bishop.tools.consolidation_probe --ticks 60
+python -m unittest discover -s vera_bishop/tests -t .      # 343 tests, OK, 5 skipped
+GODOT_BIN=... python -m vera_bishop.tools.godot_live_check --ticks 120
+# PASS · 120 sent, 80 arrivals, 5 poses, moved 2.08, chest 2.6°, jaw 7.7°
+```
+
+**Bugs this pass found, and fixed**
+
+* `TOUCH` was unreachable: the executive never chose it, so a hot kettle and a
+  sharp knife could never be met. Rule 6a now reaches out once per subject.
+* The first burn carried `harm=0`, so it counted as a success and taught nothing.
+  A burn now carries 8 J of soft-tissue harm; it still names no joint, so the
+  anatomy records no sprain for a burned mouth.
+* The test double `AlwaysSpeak` did not accept the new `reliability` argument.
+  Its signature was extended; no assertion was changed.
+
+**Still not true**
+
+* The Codex still keeps every original. A summary is an index over evidence,
+  not a deletion, and the record count still grows with ticks.
+* Subjects are grouped by exact label, not by meaning. Two words for one thing
+  do not merge.
+* Adaptation, association, entity identity, checkpoints and contradictions are
+  still unwired; the eleven `core.cognition` modules (068–079) were never
+  recovered and are still absent rather than stubbed.
+* Goals are still unbuilt, so she reacts well and pursues nothing.
+* The Grok workspace archives are not in this workspace, and there is no JDK,
+  Kotlin compiler or Android SDK, so the Android host remains a probe rather
+  than a compiled Kotlin service.
+
 ## 5.2.6 — 2026-10-25 · module 102 was never truncated, and all eleven run
 
 5.2.5 recorded 102 as cut off mid-file. It was not. This corrects the record,

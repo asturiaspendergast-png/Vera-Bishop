@@ -4,10 +4,15 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 from .errors import ValidationError
 from .service import MAX_CONTENT_BYTES, MemoryService
 from .text import content_digest
+
+#: Discovery may report a file larger than one record so the caller can stream
+#: it in chunks. Storing a single record is still capped by MAX_CONTENT_BYTES.
+MAX_DISCOVERY_BYTES = 64_000_000
 
 SUPPORTED_EXTENSIONS = {
     ".md", ".markdown", ".txt", ".rst", ".py", ".json", ".jsonl", ".yaml", ".yml", ".toml",
@@ -17,7 +22,7 @@ SUPPORTED_EXTENSIONS = {
 }
 SUPPORTED_EXTENSIONLESS_NAMES = {
     "readme", "license", "notice", "changelog", "dockerfile", "makefile", "justfile", "procfile", "gemfile",
-    "cargo.lock", "requirements.txt",
+    "cargo.lock", "requirements.txt", "version",
 }
 IGNORED_DIRECTORIES = {
     ".git", ".hg", ".svn", ".venv", "venv", "env", "node_modules", "__pycache__", "dist", "build",
@@ -59,7 +64,13 @@ def discover_text_files(
     max_files: int = 500,
     max_file_bytes: int = MAX_CONTENT_BYTES,
 ) -> dict[str, Any]:
-    """Find candidate UTF-8 text files without reading file bodies or following symlinks."""
+    """Find candidate UTF-8 text files without reading bodies or following symlinks.
+
+    ``max_file_bytes`` is a discovery cap, not the per-record content cap. A
+    caller that intends to stream an oversized file into parts can raise it to
+    ``MAX_DISCOVERY_BYTES``; ``ingest_text_file`` still refuses a body over
+    ``MAX_CONTENT_BYTES``.
+    """
     original = Path(target).expanduser()
     if original.is_symlink():
         raise ValidationError("The requested ingest root is a symbolic link; choose the real path explicitly.")
@@ -68,8 +79,8 @@ def discover_text_files(
     root = original.resolve()
     if max_files < 1 or max_files > 5000:
         raise ValidationError("max_files must be between 1 and 5000.")
-    if max_file_bytes < 1 or max_file_bytes > MAX_CONTENT_BYTES:
-        raise ValidationError(f"max_file_bytes must be between 1 and {MAX_CONTENT_BYTES}.")
+    if max_file_bytes < 1 or max_file_bytes > MAX_DISCOVERY_BYTES:
+        raise ValidationError(f"max_file_bytes must be between 1 and {MAX_DISCOVERY_BYTES}.")
 
     found: list[Path] = []
     skipped: dict[str, int] = {}
@@ -132,7 +143,8 @@ def discover_text_files(
             continue
 
     if len(candidates) > max_files:
-        note("max_files_limit")
+        for _ in range(len(candidates) - max_files):
+            note("max_files_limit")
         candidates = candidates[:max_files]
     return {
         "root_label": root.name,

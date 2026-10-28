@@ -211,13 +211,14 @@ resolves every lesson to the recovered record that holds its subject, and writes
 the result to `qaz_academy/data/lesson_resources.json` so it can be reviewed in a
 diff:
 
-    python -m vera_bishop.tools.catalog_map --check     # read-only; exit 1 on drift
+    python -m vera_bishop.tools.catalog_map --check     # read-only; prints coverage, exits 1 on drift
     python -m vera_bishop.tools.catalog_map --rebuild   # regenerate the artefact
 
-Measured on the current corpus:
+Measured on the current corpus (`--check`):
 
-    coverage 360/360 lessons · 66 section-level · 294 family-level · 0 unmapped
-    state   ok: every lesson resolves to the same recovered record
+    mapping   /…/qaz_academy/data/lesson_resources.json
+      coverage 360/360 lessons · 66 section-level · 294 family-level · 0 unmapped
+      state   ok: every lesson resolves to the same recovered record
 
 A *section* row is a document whose heading shares a subject word with the lesson
 (`geometry`, `probability`, `proof`); a *family* row names the domain document for

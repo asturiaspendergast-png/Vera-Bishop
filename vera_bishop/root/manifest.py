@@ -26,6 +26,8 @@ TREE: tuple[Node, ...] = (
     Node("bark", "bark.contracts", "data every branch exchanges"),
     Node("bark", "bark.ports", "protocols that decouple branches from hardware"),
     Node("bark", "bark.errors", "typed failures"),
+    Node("bark", "bark.validation", "typed refusals for values crossing a boundary"),
+    Node("bark", "bark.workspace", "the one typed workspace: provenance required, bounded, append-only"),
     Node("trunk", "trunk.bus", "synchronous, replayable event bus"),
     Node("trunk", "trunk.kernel", "lifecycle: ordered start, reverse stop, rollback"),
     Node("trunk", "trunk.loop", "the perception-action tick"),

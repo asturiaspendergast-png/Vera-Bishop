@@ -13,7 +13,8 @@ vera_bishop/
 │   │                         + Provenance, ToolOutcome, RouteDecision, WorkspaceEntry
 │   ├── workspace.py          one typed, append-only workspace; provenance is mandatory
 │   ├── ports.py              SensePort, WorldPort, MemoryPort, ActuatorPort, ExpressionPort
-│   └── errors.py             typed failures
+│   ├── errors.py             typed failures
+│   └── validation.py         typed refusals for a value crossing a boundary
 │
 ├── trunk/                    the spine
 │   ├── bus.py                synchronous, replayable events

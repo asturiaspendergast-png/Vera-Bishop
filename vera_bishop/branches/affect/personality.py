@@ -15,7 +15,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, field
 
-from ...bark.errors import DataContractError
+from ...bark.validation import validate_unit_interval
 from ...root.brogue import BROGUE
 
 PLUTCHIK = ("joy", "trust", "fear", "surprise", "sadness", "disgust", "anger", "anticipation")
@@ -37,11 +37,20 @@ class Ocean:
     agreeableness: float = 0.68
     neuroticism: float = 0.38
 
+    #: The five traits, in the order the model states them.
+    TRAITS = ("openness", "conscientiousness", "extraversion", "agreeableness", "neuroticism")
+
     def validate(self) -> "Ocean":
-        for name in ("openness", "conscientiousness", "extraversion", "agreeableness", "neuroticism"):
-            value = getattr(self, name)
-            if not isinstance(value, (int, float)) or not 0.0 <= float(value) <= 1.0:
-                raise DataContractError(f"OCEAN trait {name} must be within 0..1", context={"value": value})
+        """Refuse a trait outside 0..1 instead of quietly correcting it.
+
+        This is a boundary: ``from_dict`` builds an ``Ocean`` from whatever was
+        in the saved file, so a bad trait is a fact about the file that has to
+        be reported, not clamped away. ``bark.validation`` also rejects ``bool``
+        here — ``isinstance(True, int)`` is ``True``, so the hand-rolled range
+        check this replaced would have accepted ``True`` as a valid trait.
+        """
+        for name in self.TRAITS:
+            validate_unit_interval(getattr(self, name), f"OCEAN trait {name}")
         return self
 
     def to_dict(self) -> dict[str, float]:

@@ -3,6 +3,58 @@
 Every entry states what changed, what proves it, and what it supersedes. A
 version that only says "improvements" is not a version.
 
+## 5.2.26 — 2026-10-28 · The archive's two real gaps, ported and declared
+
+`V06.08` ruled ten of the eleven archive domains reference-only and named the two
+things worth taking. Both are in the tree now.
+
+`bark/validation.py` — seven boundary primitives (`require_type`,
+`require_nonempty_string`, `validate_range`, `validate_unit_interval`,
+`require_mapping`, `require_sequence`, `_describe`) ported from the archive's
+`core/validation.py`. The archive mixed `TypeError` and `ValueError`; every refusal
+here is the existing `DataContractError` carrying `context={"name", "expected",
+"got"}`, so a caller catches one family instead of two. The tree had no validation
+module at all before this — a grep for `def require_type|validate_unit_interval|
+require_mapping` over the package returned **0**.
+
+`trunk/bus.py` — the bus could add subscribers but never remove them, which is a
+leak no type checker sees. It gains `unsubscribe`, `subscriber_count`,
+`Event.to_dict`/`from_dict`, an `EventLog` that records every kind exactly once
+through `"*"` and writes JSON lines by rename (a truncated final line costs one
+event, not the log), and `replay`, which delivers recorded events **without**
+appending history or consuming a sequence number — so a replay cannot make the
+live history disagree with the tick that produced it. The manifest has described
+this module as a "synchronous, replayable event bus" since 2026-10-25; until now
+nothing could replay it.
+
+`root/manifest.py` — 59 nodes, and `bark` now declares all five of its modules.
+`bark.workspace` had been in the tree without a node since 2026-10-25; it was not
+this pass's omission, it was a pre-existing one, fixed with the new module rather
+than beside it.
+
+`__version__` in `__init__.py` said **1.0.0** while `VERSION` said 5.2.26 — the
+second time this pair has drifted, after 5.2.17 against 5.2.21. It now reads
+`VERSION` rather than repeating it, and `tests/test_version.py` asserts the three
+declarations agree: the file, the package attribute, and the newest dated
+changelog entry. That drift was invisible for as long as nothing compared them.
+
+`branches/affect/personality.py` — the first real call site for the port.
+`Ocean.validate()` hand-rolled `0.0 <= value <= 1.0` and now calls
+`validate_unit_interval`. That is a behaviour change rather than a refactor:
+`isinstance(True, int)` is `True`, so the old check accepted `True` as a valid
+trait. The `DataContractError` import it no longer needs is gone.
+`branches/cognition/lattice.py` keeps its bare `ValueError` deliberately —
+`tests/test_lattice.py` pins it twice, so retyping that error is an API decision,
+not a tidy-up.
+
+Measured: `verify()` nodes **59**, ok True, broken `[]`; `test_validation` **22
+tests**, `test_bus` **16**, `test_version` **4**, `test_personality_contract`
+**9**, full suite **626 tests OK (skipped=5)**; `qaz_academy` **110 OK**; mirror
+**203 files identical**; `docs/build_volumes.py` exit 0. The
+suite caught the drift the moment the first two files landed — `test_mirror`
+failed and `--apply` restored the split copy, which is the check working as
+intended rather than a repair made by hand.
+
 ## 5.2.25 — 2026-10-28 · Every lesson cites recovered material instead of itself
 
 The syllabus cited each lesson's own pack — true, and useless. `tools/catalog_map.py`

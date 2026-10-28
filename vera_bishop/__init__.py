@@ -17,6 +17,8 @@ in front of a language model. See ``leaves/ask.py``.
 """
 from __future__ import annotations
 
+from pathlib import Path
+
 from .bark.contracts import (
     ActionType, ActionResult, BodyState, Intent, IntentStatus, Percept,
     PerceptSet, Provenance, Route, RouteDecision, SenseName, TickReport,
@@ -54,7 +56,22 @@ from .trunk.commit import JournalError, JournalReport, TickJournal
 from .trunk.kernel import VeraKernel
 from .trunk.loop import VeraLoop
 
-__version__ = "1.0.0"
+def _read_version(default: str = "0.0.0") -> str:
+    """Read ``VERSION`` instead of keeping a second literal in step with it.
+
+    A version declared twice disagrees with itself eventually: this file said
+    ``1.0.0`` while ``VERSION`` said ``5.2.26``, and the changelog records the
+    same drift once before (5.2.17 against 5.2.21). The fallback exists so a
+    copy without the file — a bare install, a test fixture — still imports.
+    """
+    try:
+        text = Path(__file__).with_name("VERSION").read_text(encoding="utf-8").strip()
+    except OSError:
+        return default
+    return text or default
+
+
+__version__ = _read_version()
 
 __all__ = [
     "AU", "Anatomy", "Expression", "FaceDriver", "Injury", "JointType", "Rig",

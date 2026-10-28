@@ -81,6 +81,7 @@ vera_bishop/
 │   ├── codex_probe.py        concept expansion A/B, claim graph, artifact policy
 │   ├── mirror_check.py       is the split repo's copy still this package? check, or --apply
 │   ├── corpus.py             is the academy corpus whole? check, or --rebuild it
+│   ├── catalog_map.py        which recovered record does each lesson cite? check, or --rebuild
 │   ├── wiring_probe.py       the three wired engines, the summary, and a restart
 │   ├── extend_rig.py         adds jaw/eye/brow/lip/finger bones; proves the bind
 │   ├── verify_godot_rig.py   scene + rig contract, checked without Godot

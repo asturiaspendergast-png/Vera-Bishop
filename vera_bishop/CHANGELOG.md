@@ -3,6 +3,28 @@
 Every entry states what changed, what proves it, and what it supersedes. A
 version that only says "improvements" is not a version.
 
+## 5.2.25 — 2026-10-28 · Every lesson cites recovered material instead of itself
+
+The syllabus cited each lesson's own pack — true, and useless. `tools/catalog_map.py`
+now resolves all 360 lessons to the record in the `qaz-academy` corpus that holds
+their subject: a section-level match when the lesson's subject words appear in a
+recovered document's heading (66 lessons), and the corpus's own domain document
+when only the subject family matches (294 lessons — `languages` → Domain 5
+*Language & Communication*, `programming` → Domain 9 *Computing & IT*). Zero
+lessons are unmapped; a row that cannot resolve is written with its reason
+instead of a guess.
+
+The map is a committed artefact (`qaz_academy/data/lesson_resources.json`, 16
+distinct recovered documents), regenerable byte-identically, and checked:
+`--check` recomputes it from the corpus and syllabus and exits 1 on drift, 2 when
+the corpus is absent. `qaz_academy.lesson_resources` reads it, so
+`python -m qaz_academy syllabus --unit …` prints the recovered record as the
+citation and keeps the pack on its own `pack` line — nothing is dropped.
+
+Measured: `--check` **360/360 lessons · 66 section-level · 294 family-level · 0
+unmapped**; `qaz_probe` `mapped citation resolves: True`, `all checks passed`;
+full suite **575 tests OK (skipped=5)**, `qaz_academy` **110 OK**.
+
 ## 5.2.24 — 2026-10-28 · The corpus has a home that survives the restart
 
 The 901-record academy corpus lived in `/tmp/qaz_codex_full`, which a runner

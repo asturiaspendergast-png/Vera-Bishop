@@ -204,6 +204,28 @@ corpus a success: a missing source exits 2. Three markers must resolve
 afterwards — the syllabus's first lesson, the science compendium's 28 parts, and
 the 905-page charter's 18 text parts. Last measured rebuild: 12 s, 902 records.
 
+### Where a lesson's citation points
+
+The syllabus used to cite each lesson's own pack. `tools/catalog_map.py` now
+resolves every lesson to the recovered record that holds its subject, and writes
+the result to `qaz_academy/data/lesson_resources.json` so it can be reviewed in a
+diff:
+
+    python -m vera_bishop.tools.catalog_map --check     # read-only; exit 1 on drift
+    python -m vera_bishop.tools.catalog_map --rebuild   # regenerate the artefact
+
+Measured on the current corpus:
+
+    coverage 360/360 lessons · 66 section-level · 294 family-level · 0 unmapped
+    state   ok: every lesson resolves to the same recovered record
+
+A *section* row is a document whose heading shares a subject word with the lesson
+(`geometry`, `probability`, `proof`); a *family* row names the domain document for
+the lesson's track (languages → Domain 5 *Language & Communication*). The words
+that matched are stored per row, so a reviewer can see the evidence. Nothing is
+guessed: a lesson with no document gets an unmapped row with a reason and keeps
+its pack citation.
+
 ## Avatar — the wardrobe body, with a face
 
 Her body is the Arcane Wardrobe sorceress: 514 meshes, four clips, twenty-two

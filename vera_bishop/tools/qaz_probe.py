@@ -112,6 +112,23 @@ def main(argv: list[str] | None = None) -> int:
         if first.citation not in sources and args.home is not None:
             failures.append(f"syllabus citation is not an ingested record: {first.citation}")
 
+        # The committed lesson map points at recovered material. Prove that at
+        # least the first lesson's mapped citation is a record she can read.
+        from qaz_academy.lesson_resources import load_lesson_resources
+
+        try:
+            lesson_map = load_lesson_resources(syllabus)
+        except FileNotFoundError:
+            lesson_map = None
+            print("  lesson map: absent (no lesson_resources.json)")
+        if lesson_map is not None:
+            row = lesson_map.for_lesson(first.id)
+            emitted = lesson_map.emitted_citation(first)
+            print(f"  mapped citation {emitted}  ({row.basis if row else 'no row'})")
+            print(f"  mapped citation resolves: {emitted in sources}")
+            if emitted not in sources and args.home is not None:
+                failures.append(f"mapped citation is not an ingested record: {emitted}")
+
         records = session.records
         parts = [
             record

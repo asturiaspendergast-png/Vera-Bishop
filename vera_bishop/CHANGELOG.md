@@ -3,6 +3,25 @@
 Every entry states what changed, what proves it, and what it supersedes. A
 version that only says "improvements" is not a version.
 
+## 5.2.41 — 2026-10-29 · The folder is 638
+
+`Vera files` is **638 items**, not 260. Three ID-only pages — 300, 300, 38 — walked
+it to the end; the last carried no next token, so this is a total. The 260 recorded
+an hour earlier was one six-page reading at a smaller page size, never a bound, and
+the inventory now says so.
+
+Nothing about the folder's *character* changes; the scale does. The PDF set alone
+runs from the fifteen-volume life-science series through five `Ultimate_Learning_
+Compendium` volumes, five `Volume_…_EXPANDED` volumes, twenty-odd workbooks
+(`Vera_Script_Workbook`, `…_REBUILT`, `Vera_Long_Horizon_…`), four
+`StitchReaper_Technical_Education_Manual` copies and four QAZ charter copies. The
+script dump holds a full memory subsystem — compression, migration, indexing,
+bridging — that no local snapshot contains.
+
+The resume record now states `count_complete: true` and stores no token: the count
+needs no further pass. Naming the remainder does, and that is written down rather
+than implied.
+
 ## 5.2.40 — 2026-10-29 · Four gaps closed, the fifth counted to 260
 
 The inventory's "not read" section is gone. `NOTION CONTENT` is complete: **61

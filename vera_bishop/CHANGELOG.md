@@ -3,6 +3,41 @@
 Every entry states what changed, what proves it, and what it supersedes. A
 version that only says "improvements" is not a version.
 
+## 5.2.28 — 2026-10-29 · The APK's dex, checked; the device lane, written
+
+5.2.27 ended with "nothing was installed on a phone". That is still true — but
+the reason is now specific rather than general, and one class of failure that
+used to be invisible is checked.
+
+`android_probe` gains **apk dex**: it parses `classes.dex` from the header
+(string, type and class tables, no tool dependency) and asserts that the
+launcher class is defined, that every `Lvera/` type the dex names is defined in
+it, and that every type it names but does not define resolves in
+`platforms/android-34/android.jar` or `kotlin-stdlib.jar`. A miss there is a
+`NoClassDefFoundError` the moment the phone first touches the class — the one
+failure manifest inspection cannot see. Measured on the built APK: 1322 types,
+1019 defined, 10 app, 303 external, **0 unresolved**.
+
+Writing the parser found its own bugs, and both were fixed rather than waived.
+`class_def_item.class_idx` indexes the *type* table, not the string table, so
+the first version "defined" the strings `"\n"` and `"\nbase path: "` and
+reported the app's own classes missing. d8's desugaring synthetics then showed a
+second: a referenced type is only unresolved if the dex does not itself define
+it, and `dalvik/annotation/*` are runtime system annotations `android.jar` does
+not stub.
+
+`android_probe` gains **device** too. It installs the APK on an attached phone,
+reads the ephemeral port from `logcat -s VeraHost:I`, forwards it, and speaks the
+wire — ping, caps, list, read, traversal refusal — then scans logcat for `FATAL
+EXCEPTION` and saves a screencap. `MainActivity` announces `listening=<port>`
+for exactly this. The lane is written and **not yet run**: there is no phone
+here, and `/dev/kvm` is `root:kvm` with no sudo, so an emulator cannot boot
+either. It prints `SKIP device install: no device attached (adb devices is
+empty)` instead of a tick.
+
+Probe on a host with the toolchain: five PASS lines, `RESULT failed=0
+skipped=0`; without the toolchain, three SKIPs with reasons and exit 0.
+
 ## 5.2.27 — 2026-10-28 · The phone lane: a signed APK and a host contract
 
 Volume 2 called Android a declared seam and named the block: *"a real APK build

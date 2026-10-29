@@ -3,6 +3,29 @@
 Every entry states what changed, what proves it, and what it supersedes. A
 version that only says "improvements" is not a version.
 
+## 5.2.32 — 2026-10-29 · M-1: the dictionary pack comes home
+
+V06.04 listed three groups of files that exist and were never carried forward.
+The first is closed. `dictionary_pack/` — 8 files, 2.2 MB — now sits at the root,
+byte-identical to both snapshots: `diff -rq v0.4.0/dictionary_pack
+v5.2.0/dictionary_pack` printed nothing, so there was no version to choose
+between and nothing to decide.
+
+This is also roadmap S38 and S39, which had been asking for exactly these two
+things: `dictionary_pack/check.py` verifies all eight files against the sha256
+recorded in `PROVENANCE.json` and parses both JSON payloads, and
+`dictionary_pack/README.md` says what the pack is, what it is not, and why it was
+unreachable. `make check` now includes `make pack`.
+
+What it is: an English-first multilingual visual dictionary, offline pilot — v1.7
+(five A-headwords, with a Norwegian Bokmål sense/audio fix where `adresse` is the
+postal noun and `tale` the formal-speech noun) and v1.8 built from it by
+`build_v1_8.py`, with translation coverage and a validation report. What it is
+not: complete, or reviewed. `qaz_academy/docs/catalog/SOURCES.md` records
+native-speaker review as pending, and promotion does not change that.
+
+Pack check: 8 files, 0 failed. Suite 670 tests (5 skipped).
+
 ## 5.2.31 — 2026-10-29 · Redundancy becomes a gate
 
 5.2.30 removed the six `save` copies by hand. This release makes sure the next

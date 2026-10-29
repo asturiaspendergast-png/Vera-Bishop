@@ -3,6 +3,27 @@
 Every entry states what changed, what proves it, and what it supersedes. A
 version that only says "improvements" is not a version.
 
+## 5.2.40 — 2026-10-29 · Four gaps closed, the fifth counted to 260
+
+The inventory's "not read" section is gone. `NOTION CONTENT` is complete: **61
+items**, chunks `001`–`037` contiguous, `035` split nineteen ways and `037` six,
+plus the probe file. `Ai models to eat` and the first `Random find` return **no
+children at all** — recorded as no children, because the API cannot distinguish
+empty from inaccessible. The second `Random find` **does not resolve**: its ID came
+from the root listing this morning and now answers "folder not found". Recorded as
+unresolved rather than quietly dropped.
+
+`Vera files` is **260 items across six pages** and still going. It is the folder the
+estate has been guessing about, and the guess was too small: the Vera master source
+document `001-260` with nine variants, twenty-odd memory-subsystem modules, four
+self-prompting engines, the `PHASE2_*` documents, four `MASTER_PLAN_ROADMAP-QAZ_CHARTER`
+copies, a README family of the exact shape the duplicate registry has carried as
+"not compared" since 2026-10-24, and 4.88 GiB in one zip.
+
+The resume token is committed in `drive_organization/ENUMERATION_RESUME.json`, so
+the next pass starts at item 261 instead of re-deriving the first 260. No Drive
+write was made.
+
 ## 5.2.39 — 2026-10-29 · Five hops, five IDs
 
 The `BOOK_NOVEL` path was recorded as a path of names. Every hop now carries its

@@ -3,6 +3,19 @@
 Every entry states what changed, what proves it, and what it supersedes. A
 version that only says "improvements" is not a version.
 
+## 5.2.38 — 2026-10-29 · BOOK_NOVEL is where the books belong
+
+The 2026-10-29 inventory said `BOOK_NOVEL` was no longer a root child but that the
+capture had not established its parent, so it declined to name one. The parent is
+known and the inventory now says it: `STITCHREAPER OS HIERARCHY / StitchReaperguildOS
+/ 01_ANDROID_HOST / storage / BOOKS_AND_NOVELS / BOOK_NOVEL`
+(`1fiWbhcOgyqeGcUYut1zN7mYjYi0qM8jw`). The five layers are unchanged.
+
+An inventory that says "parent unknown" about a folder whose parent is recorded in
+`catalog/00_MASTER_INDEX.md` is not being careful, it is being uninformed. The two
+documents now agree, and the change table says where the folder sits instead of only
+that it moved.
+
 ## 5.2.37 — 2026-10-29 · The map renamed, the log continued, the mirror refused
 
 Two of the three reconciliation actions were applied to the Drive.

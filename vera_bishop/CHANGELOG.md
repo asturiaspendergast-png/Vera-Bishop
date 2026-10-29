@@ -3,6 +3,25 @@
 Every entry states what changed, what proves it, and what it supersedes. A
 version that only says "improvements" is not a version.
 
+## 5.2.36 — 2026-10-29 · Two files called MASTER_INDEX, and neither is a copy
+
+The 236-byte gap between the hierarchy's `MASTER_INDEX.md` (10,792 B) and
+`00_MASTER_CATALOG`'s (10,556 B) looked like one document at two revisions. Both
+were downloaded and hashed instead of assumed: their section lists share nothing.
+The hierarchy copy (`f37842f2…`, modified 2026-10-06) is a project map with a dated
+session log. The catalog copy (`db34b9ef…`, modified 2026-10-25) is a record
+inventory with IDs and a status vocabulary. Neither supersedes the other, so the
+shared filename is the defect, not the content.
+
+`drive_organization/MASTER_INDEX_RECONCILIATION.md` records the provenance, an
+eight-row table of where the two contradict each other and the tree, an authority
+split by question, and three owner actions with reversals. None was taken: this
+pass made no Drive write.
+
+The repo's own catalog still called the scaffold 20 layers and listed six root
+entries. It now says 21 and lists the ten the 2026-10-29 reading found, and names
+the Drive copy of itself as an earlier state rather than a peer.
+
 ## 5.2.35 — 2026-10-29 · S46: the inventory read from the Drive, not from itself
 
 The 2026-10-24 inventory described a Drive that no longer exists. It has been

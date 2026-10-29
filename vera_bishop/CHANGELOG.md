@@ -3,6 +3,32 @@
 Every entry states what changed, what proves it, and what it supersedes. A
 version that only says "improvements" is not a version.
 
+## 5.2.44 — 2026-10-29 · 639 of 639 named
+
+The five-page walk was run again and every page diffed name for name against
+`drive_organization/VERA_FILES_INDEX.md`. Pages 1, 3 and 4 matched exactly. Three
+entries had been missing, not two:
+
+- page 2: `Certainly! Here's a Python program … eBooks---.pdf`
+- page 5: `personality_v5 (1).py`
+- page 5: a **second child** named `CCCApplicationFinal-BerkeleyCityCollege.pdf`
+
+The third is the one that mattered. The folder really does hold two files under that
+name, and the previous pass read the repeat as a transcription error and removed it — so
+the list was short by one *and* concealed a duplicate worth seeing. Names are not unique
+in Drive; a list keyed on names cannot dedupe.
+
+The folder is **639 children under 638 distinct names**: five pages of 100 + 150 + 150 +
+150 + 89. The earlier 638 came from three ID-only pages (300 + 300 + 38), so a single
+item separates the two readings and it is left unexplained rather than smoothed: the
+walk enumerates what it counts, so 639 is what the list can defend.
+
+The class table was re-derived from the new list against a rule now printed beside it
+(`.py`/`.py.txt` = Python scripts and dumps, other `.txt` = text dumps): 204 zips,
+177 PDFs, 80 markdown, 110 Python, 12 text. The 5.2.42 counts for PDFs, Python and text
+dumps do not reproduce under any rule that can be written down, so they are superseded
+rather than carried forward.
+
 ## 5.2.43 — 2026-10-29 · Where the two gaps are
 
 Page 3 of the name walk was re-read and diffed against `VERA_FILES_INDEX.md`: 150 names,

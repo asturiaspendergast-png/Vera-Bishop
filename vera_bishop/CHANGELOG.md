@@ -3,6 +3,22 @@
 Every entry states what changed, what proves it, and what it supersedes. A
 version that only says "improvements" is not a version.
 
+## 5.2.42 — 2026-10-29 · 636 of 638 named
+
+`drive_organization/VERA_FILES_INDEX.md` carries every child of `Vera files` that could
+be named: **636 of 638**, with the class table — 204 zips, 176 PDFs, 80 markdown
+documents, 73 Python scripts and dumps, 48 text dumps, and the rest.
+
+The names change the reading of the folder. Roughly the first 400 are authored work:
+the script dump, the VERA document set, the PHASE2 and QAZ packs, the README family,
+the workbooks, the life-science series. From `AI-master.zip` onward it becomes a
+**third-party source mirror** — NumPy, Pandas, SciPy, scikit-learn, TensorFlow, Keras,
+OpenCV, Airflow, Spark, Theano and about eighty more upstream repositories — followed
+by nineteen `ArcaneWardrobeRPG-*` builds and eight `BOOK_NOVEL` copies.
+
+Two names are still missing, and the index states that plainly rather than rounding to
+638. One name had been transcribed twice; the subtraction is shown.
+
 ## 5.2.41 — 2026-10-29 · The folder is 638
 
 `Vera files` is **638 items**, not 260. Three ID-only pages — 300, 300, 38 — walked

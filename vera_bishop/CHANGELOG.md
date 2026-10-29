@@ -3,6 +3,33 @@
 Every entry states what changed, what proves it, and what it supersedes. A
 version that only says "improvements" is not a version.
 
+## 5.2.35 — 2026-10-29 · S46: the inventory read from the Drive, not from itself
+
+The 2026-10-24 inventory described a Drive that no longer exists. It has been
+re-read against the live tree, and the differences are recorded as facts instead
+of being folded quietly into new numbers.
+
+Root went from 5 entries to 10, and `BOOK_NOVEL` is no longer one of them. The
+hierarchy's `QAZ/` folder is gone; `StitchReaperguildOS/20_QAZ_ACADEMY` appeared
+on 2026-10-24, so the scaffold is 21 numbered layers now. `BOOK_NOVEL` is five
+folders — index, source, chapters, reconstruction, review. `Base` is 37 entries:
+three folders left, two documents arrived. `MASTER_INDEX.md` is still 10,792
+bytes and was last written 2026-10-06; the living map has not moved in 23 days. A
+second master index sits in `00_MASTER_CATALOG`, 236 bytes smaller, and the two
+are unreconciled. `Vera files` holds a 5.24 GB zip — larger than everything else
+in the inventory combined.
+
+S46's done-condition was "reflects current Drive tree". It does, and the document
+now says which parts it did **not** read: `Ai models to eat`, both `Random find`
+folders, most of `Vera files`, most of the Notion chunks. An inventory that hides
+its own gaps is the defect this volume set exists to remove.
+
+`drive_organization/PROVENANCE.json` re-records the digest of the one file that
+changed, and this README with it; the other three are still byte-identical to
+both snapshots, and the note
+field names the divergence and the reason. No code changed — the suites are
+unaffected, and `make drive` is what proves the record.
+
 ## 5.2.34 — 2026-10-29 · M-3: the last gap, and one verifier instead of three
 
 `drive_organization/` sits at the root now: DRIVE_INVENTORY.md, MIGRATION_LOG.md,

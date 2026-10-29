@@ -3,6 +3,24 @@
 Every entry states what changed, what proves it, and what it supersedes. A
 version that only says "improvements" is not a version.
 
+## 5.2.37 — 2026-10-29 · The map renamed, the log continued, the mirror refused
+
+Two of the three reconciliation actions were applied to the Drive.
+`MASTER_INDEX.md` in the hierarchy is now `PROJECT_MAP_AND_SESSION_LOG.md`
+(`1MV3We6J…`, bytes unchanged), and `SESSION_LOG_2026-10-24_TO_2026-10-29.md` sits
+beside it carrying the four missing entries. The third — replacing
+`00_MASTER_CATALOG/00_MASTER_INDEX.md` with the repo copy — was refused with HTTP
+403 on content replacement. That file is unchanged at 10,556 B and still lists
+`BOOK_NOVEL` at root, so it is recorded as blocked rather than described as done.
+
+The log is a continuation file, not an in-place append, because the content tool
+overwrites whole bodies: adding four entries by retyping 10,792 B is how a document
+quietly loses a paragraph. The new file's first line names what it continues.
+
+A metadata write succeeding while a content write is refused is itself the useful
+finding: the connection can rename a document but cannot replace one, so any plan
+that depends on writing Drive content needs a scope change, not a retry.
+
 ## 5.2.36 — 2026-10-29 · Two files called MASTER_INDEX, and neither is a copy
 
 The 236-byte gap between the hierarchy's `MASTER_INDEX.md` (10,792 B) and

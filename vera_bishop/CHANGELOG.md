@@ -3,6 +3,19 @@
 Every entry states what changed, what proves it, and what it supersedes. A
 version that only says "improvements" is not a version.
 
+## 5.2.43 — 2026-10-29 · Where the two gaps are
+
+Page 3 of the name walk was re-read and diffed against `VERA_FILES_INDEX.md`: 150 names,
+no discrepancy. That is worth recording because it converts "two names missing" from an
+unknown into a located gap.
+
+With page 3 clean, page 2 was transcribed at 149 of its 150, and one further page is
+short by one. The tokens from the walk have expired, so the two cannot be recovered
+without a fresh pass of the same five pages. The index says exactly that, and no longer
+implies the gap could be closed from the existing record.
+
+Nothing else changed. 636 of 638 remains the honest count.
+
 ## 5.2.42 — 2026-10-29 · 636 of 638 named
 
 `drive_organization/VERA_FILES_INDEX.md` carries every child of `Vera files` that could

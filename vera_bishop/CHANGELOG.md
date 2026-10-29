@@ -3,6 +3,27 @@
 Every entry states what changed, what proves it, and what it supersedes. A
 version that only says "improvements" is not a version.
 
+## 5.2.33 — 2026-10-29 · M-2: the delivery record, and the images left behind
+
+V06.04 said to promote the five terminal documents and leave the screenshots in
+the snapshot. Both halves are now facts rather than intentions. The
+`STITCHREAPEROS_RECONCILIATION_2026-10-24.md` record and the four
+`…_TERMINAL_*` versions sit in `deliverables/drive/`, byte-identical to both
+snapshots, with hashes in `deliverables/PROVENANCE.json`. `deliverables/check.py`
+verifies them and is wired into `make check` as `make deliver`.
+
+The second half is a rule, not a note: the same check **fails** if a
+`stitchreaperos/` image tree appears at the root. Leaving the boot frames and
+terminal screenshots in the snapshot was a decision about what the root is for;
+a comment would let the next pass copy them "for convenience" and nobody would
+notice. A failing check notices.
+
+What remains unpromoted in `deliverables/` is named by the generated gap table
+rather than implied: `SOURCE_INDEX.md`, the v1.0.0 tree source, the architecture
+and gap register, and the images themselves.
+
+Deliverables check: 5 documents, 0 failed. Suite 670 tests (5 skipped).
+
 ## 5.2.32 — 2026-10-29 · M-1: the dictionary pack comes home
 
 V06.04 listed three groups of files that exist and were never carried forward.

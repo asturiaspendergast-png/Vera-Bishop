@@ -14,8 +14,9 @@ reference and is exercised by ``tools/recovery_smoke.py``.
 """
 from __future__ import annotations
 
+from ...bark.persistence import write_json
+
 import json
-import os
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Iterable, Mapping
@@ -214,14 +215,7 @@ class ContradictionLog:
 
     def save(self, path: str | Path | None = None) -> Path | None:
         target = Path(path) if path else self.path
-        if target is None:
-            return None
-        target.parent.mkdir(parents=True, exist_ok=True)
-        payload = json.dumps(self.to_dict(), indent=1, sort_keys=True, ensure_ascii=False)
-        temporary = target.with_name(target.name + ".tmp")
-        temporary.write_text(payload, encoding="utf-8")
-        os.replace(temporary, target)
-        return target
+        return None if target is None else write_json(self.to_dict(), target)
 
     @classmethod
     def open_log(cls, home: str | Path | None = None, **kwargs: Any) -> "ContradictionLog":

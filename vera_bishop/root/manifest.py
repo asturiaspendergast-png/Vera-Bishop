@@ -28,6 +28,7 @@ TREE: tuple[Node, ...] = (
     Node("bark", "bark.errors", "typed failures"),
     Node("bark", "bark.validation", "typed refusals for values crossing a boundary"),
     Node("bark", "bark.workspace", "the one typed workspace: provenance required, bounded, append-only"),
+    Node("bark", "bark.persistence", "one atomic write policy for every JSON store"),
     Node("trunk", "trunk.bus", "synchronous, replayable event bus"),
     Node("trunk", "trunk.kernel", "lifecycle: ordered start, reverse stop, rollback"),
     Node("trunk", "trunk.loop", "the perception-action tick"),

@@ -3,6 +3,30 @@
 Every entry states what changed, what proves it, and what it supersedes. A
 version that only says "improvements" is not a version.
 
+## 5.2.30 — 2026-10-29 · One write policy, and the bytes it had to keep
+
+5.2.29's redundancy pass found six copies of `save` across the persistence
+modules. This release acts on that measurement instead of filing it.
+
+`bark/persistence.py` now owns the one JSON write policy — `dumps(indent=1,
+sort_keys=True, ensure_ascii=False)`, serialise *before* touching the file, write
+`<name>.tmp`, `os.replace` — and the stores call it. Eight stores, not six:
+`reinforcement.py` and `goals.py` carried the same policy with a different first
+line, and leaving them inline would have been the same drift one commit later.
+
+`tests/test_persistence.py` pins the format byte for byte
+(`'{\n "a": "é",\n "b": 2\n}'`), proves that a payload which cannot be
+serialised leaves the previous file intact with no temporary behind, and
+round-trips two of the real stores. Every existing persistence test still passes
+unchanged, which is the point: same bytes, one implementation.
+
+Measured after: 184 files, 7 redundant function-shape groups (was 9), `save`
+absent. The seven that remain are named in V10.05 §6 rather than merged blind —
+the `open` loaders differ in what they return, and `hot_room` is a fixture meant
+to be identical in four tests.
+
+Suite 664 tests (5 skipped).
+
 ## 5.2.29 — 2026-10-29 · The diagnostics harness, built and measuring
 
 V10.05 designed five pieces for "tell me the line and what went wrong" and said

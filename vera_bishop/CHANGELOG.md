@@ -3,6 +3,23 @@
 Every entry states what changed, what proves it, and what it supersedes. A
 version that only says "improvements" is not a version.
 
+## 5.2.47 — 2026-10-29 · Eight archives pulled, three were already here
+
+The pull list was acted on instead of trusted. Eight archives were fetched, and every file
+was diffed by basename against this tree before anything was adopted.
+
+The ranking was wrong in one direction: `VERA_BISHOP_BUILD_211_RUNTIME_KERNEL` (226 of 226
+files present), `Vera_Bishop_Codex_Mobius_0.1.0` (30 of 30) and
+`QAZ_v2_1_Computing_IT_Curriculum_Build` (48 of 51, the rest `.pyc`) are this repository
+zipped, and `VERA_FULL_REVIEWED_SCRIPT_BUNDLE` is 212 `.pyc` beside sources already here.
+Four archives are genuinely new: the `QAZ_v1_7` key-recovery package (75 of 77 absent), the
+CI02 v2.3 lesson pack (30 of 33), VeraBridge `0_6_1` (93 of 338, four ADRs and 18 Kotlin
+files) and a scored variant pack in `vera_remaining_66_files` (33 of 67).
+
+231 files were extracted to `intake/drive_pull_2026-10-29/` with each source archive's md5 in
+`PROVENANCE.json`; `catalog/INTAKE_2026-10-29_DRIVE_PULL.md` records the comparison. Nothing
+extracted has been read or adopted.
+
 ## 5.2.46 — 2026-10-29 · Vera stuff.zip: identity pinned, contents sealed
 
 The largest object in `Vera files` was described as never opened. It is now measured

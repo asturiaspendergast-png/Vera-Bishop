@@ -64,6 +64,7 @@ vera_bishop/
 │   ├── log.py                JSONL logs in logs/, append-only and git-ignored
 │   ├── stats.py              min · p25 · median · p75 · max, ratio, balance band
 │   ├── redundancy.py         identical bytes and identical function shapes, reported
+│   ├── redundancy_baseline.json  the seven accepted duplicate shapes
 │   └── sectional.py          one slice of the suite, by name filter
 │
 ├── leaves/                   the things you type

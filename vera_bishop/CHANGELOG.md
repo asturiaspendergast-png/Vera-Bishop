@@ -3,6 +3,34 @@
 Every entry states what changed, what proves it, and what it supersedes. A
 version that only says "improvements" is not a version.
 
+## 5.2.31 — 2026-10-29 · Redundancy becomes a gate
+
+5.2.30 removed the six `save` copies by hand. This release makes sure the next
+one cannot arrive quietly: `harness/redundancy_baseline.json` records the seven
+remaining shapes by the digest of their structure, and `make dupes` fails when a
+shape appears that is not recorded. `make check` now includes it, so the gate
+runs where the other gates run.
+
+The two directions are deliberately not symmetric. A **new** shape is new
+duplication and fails. A shape that has **disappeared** is reported as stale and
+does not fail, because the baseline shrinking is the tool working; leaving the
+entry would turn the file into a list of things that used to be true. Site counts
+are not identity either — a fixture used by a fifth test is the same shape doing
+its job, and failing on it would train people to rewrite the baseline without
+reading it.
+
+Proven to bite, not just to pass:
+
+```
+$ python -m vera_bishop.harness redundancy --root /tmp/dupe-demo --check --baseline /tmp/empty_baseline.json
+  gate: 1 current, 0 accepted, 1 new, 0 stale
+    NEW 3 statements × 2 sites — alpha / beta
+exit 1
+```
+
+Against this tree the same check prints `gate: 7 current, 7 accepted, 0 new, 0
+stale` and exits 0. Suite 670 tests (5 skipped).
+
 ## 5.2.30 — 2026-10-29 · One write policy, and the bytes it had to keep
 
 5.2.29's redundancy pass found six copies of `save` across the persistence

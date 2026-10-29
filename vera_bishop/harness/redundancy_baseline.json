@@ -1,0 +1,81 @@
+{
+ "groups": [
+  {
+   "key": "121dc4c736e920de",
+   "label": "open / open_log",
+   "sites": 5,
+   "statements": 5,
+   "where": [
+    "vera_bishop/branches/cognition/association.py:201",
+    "vera_bishop/branches/cognition/causal.py:502",
+    "vera_bishop/branches/cognition/contradiction.py:221",
+    "vera_bishop/branches/learning/adaptation.py:224",
+    "vera_bishop/branches/memory/lifecycle.py:543"
+   ]
+  },
+  {
+   "key": "eb335cadb2d67079",
+   "label": "hot_room",
+   "sites": 4,
+   "statements": 3,
+   "where": [
+    "vera_bishop/tests/test_body_persistence.py:31",
+    "vera_bishop/tests/test_causal_persistence.py:35",
+    "vera_bishop/tests/test_causal_suppression.py:33",
+    "vera_bishop/tools/body_probe.py:38"
+   ]
+  },
+  {
+   "key": "fb380413350a31fa",
+   "label": "opener / tag",
+   "sites": 2,
+   "statements": 4,
+   "where": [
+    "vera_bishop/root/brogue.py:162",
+    "vera_bishop/root/brogue.py:171"
+   ]
+  },
+  {
+   "key": "b5e60c8bef78ba64",
+   "label": "_write",
+   "sites": 2,
+   "statements": 4,
+   "where": [
+    "vera_bishop/tests/test_corpus.py:21",
+    "vera_bishop/tests/test_mirror.py:20"
+   ]
+  },
+  {
+   "key": "782317cd20ea658a",
+   "label": "run_line",
+   "sites": 2,
+   "statements": 4,
+   "where": [
+    "vera_bishop/tests/test_qaz_binding.py:112",
+    "vera_bishop/tests/test_stitchrip.py:34"
+   ]
+  },
+  {
+   "key": "e08c52fdd866bc7e",
+   "label": "contradict / support",
+   "sites": 2,
+   "statements": 3,
+   "where": [
+    "vera_bishop/branches/cognition/hypotheses.py:123",
+    "vera_bishop/branches/cognition/hypotheses.py:128"
+   ]
+  },
+  {
+   "key": "050010894f7589e8",
+   "label": "coin_room",
+   "sites": 2,
+   "statements": 3,
+   "where": [
+    "vera_bishop/tests/test_goals.py:46",
+    "vera_bishop/tools/goal_probe.py:31"
+   ]
+  }
+ ],
+ "note": "Accepted duplicate shapes. A new one fails the gate; an accepted one that disappears is reported as stale rather than silently forgotten.",
+ "recorded": "2026-10-29"
+}

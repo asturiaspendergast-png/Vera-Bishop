@@ -48,6 +48,9 @@ def _redundancy(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(prog="harness redundancy", description="byte and structure duplicates")
     parser.add_argument("--root", default="vera_bishop")
     parser.add_argument("--show", type=int, default=5)
+    parser.add_argument("--check", action="store_true", help="fail when a shape is not in the baseline")
+    parser.add_argument("--write-baseline", action="store_true", help="record the current shapes as accepted")
+    parser.add_argument("--baseline", help="baseline file (default <root>/harness/redundancy_baseline.json)")
     options = parser.parse_args(argv)
 
     files = redundancy.walk(options.root)
@@ -61,9 +64,31 @@ def _redundancy(argv: list[str]) -> int:
             print(f"      {path}")
     print(f"  identical function shapes: {len(bodies)} group(s)")
     for group in bodies[: options.show]:
-        print(f"    {group.statements} statements × {len(group.sites)} sites")
+        print(f"    {group.statements} statements × {len(group.sites)} sites — {group.label}")
         for site in group.sites:
             print(f"      {site}")
+
+    target = Path(options.baseline) if options.baseline else redundancy.baseline_path(options.root)
+    if options.write_baseline:
+        redundancy.write_baseline(bodies, target)
+        print(f"  baseline written: {target} ({len(bodies)} accepted shape(s))")
+        return 0
+    if options.check:
+        if not target.is_file():
+            print(f"  no baseline at {target}; record one with --write-baseline")
+            return 1
+        report = redundancy.compare(bodies, redundancy.load_baseline(target))
+        print(
+            f"  gate: {len(bodies)} current, {report['known']} accepted, "
+            f"{len(report['new'])} new, {len(report['gone'])} stale"
+        )
+        for group in report["new"]:
+            print(f"    NEW {group.statements} statements × {len(group.sites)} sites — {group.label}")
+            for site in group.sites:
+                print(f"      {site}")
+        for entry in report["gone"]:
+            print(f"    STALE {entry.get('key')} {entry.get('label')} — remove it from the baseline")
+        return 0 if not report["new"] else 1
     return 0
 
 

@@ -9,10 +9,16 @@ from __future__ import annotations
 
 import ast
 import hashlib
+import json
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from pathlib import Path
 
 MIN_STATEMENTS = 3
+BASELINE_NOTE = (
+    "Accepted duplicate shapes. A new one fails the gate; an accepted one that "
+    "disappears is reported as stale rather than silently forgotten."
+)
 
 
 @dataclass(frozen=True)
@@ -27,6 +33,12 @@ class BodyGroup:
     shape: str
     sites: tuple[str, ...]
     statements: int
+
+    @property
+    def label(self) -> str:
+        names = sorted({site.split(" ", 1)[1] for site in self.sites if " " in site})
+        joined = " / ".join(names[:3])
+        return joined + ("…" if len(names) > 3 else "")
 
 
 def _digest(path: Path) -> tuple[str, int]:
@@ -123,6 +135,57 @@ def function_groups(paths) -> list[BodyGroup]:
         ),
         key=lambda group: (-len(group.sites), -group.statements),
     )
+
+
+def key(group: BodyGroup) -> str:
+    """A stable id for a shape: the digest, not the path, because paths move."""
+    return hashlib.sha256(group.shape.encode("utf-8")).hexdigest()[:16]
+
+
+def baseline_path(root: str | Path = "vera_bishop") -> Path:
+    return Path(root) / "harness" / "redundancy_baseline.json"
+
+
+def write_baseline(groups, target: str | Path) -> Path:
+    """Record the current shapes as accepted. Deliberately an explicit act."""
+    payload = {
+        "note": BASELINE_NOTE,
+        "recorded": datetime.now(timezone.utc).strftime("%Y-%m-%d"),
+        "groups": [
+            {
+                "key": key(group),
+                "label": group.label,
+                "statements": group.statements,
+                "sites": len(group.sites),
+                "where": [site.split(" ", 1)[0] for site in group.sites],
+            }
+            for group in groups
+        ],
+    }
+    path = Path(target)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(payload, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+    return path
+
+
+def load_baseline(target: str | Path) -> dict:
+    return json.loads(Path(target).read_text(encoding="utf-8"))
+
+
+def compare(groups, baseline: dict) -> dict:
+    """New shapes fail; vanished ones are stale, which is a comment, not a failure.
+
+    Site counts are not compared: a shared fixture used by a fifth test is the
+    same shape doing its job, and failing on it would train people to rewrite the
+    baseline without reading it.
+    """
+    accepted = {entry["key"]: entry for entry in baseline.get("groups", [])}
+    current = {key(group): group for group in groups}
+    return {
+        "new": [group for identifier, group in current.items() if identifier not in accepted],
+        "gone": [entry for identifier, entry in accepted.items() if identifier not in current],
+        "known": sum(1 for identifier in current if identifier in accepted),
+    }
 
 
 def walk(root: str | Path, suffixes: tuple[str, ...] = (".py",)) -> list[Path]:

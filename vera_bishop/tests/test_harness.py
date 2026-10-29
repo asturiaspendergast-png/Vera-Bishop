@@ -12,6 +12,7 @@ import unittest
 from pathlib import Path
 
 from vera_bishop.harness import log, redundancy, sectional, stats, tags
+from vera_bishop.harness.__main__ import _redundancy as redundancy_module_main
 
 
 class TagTests(unittest.TestCase):
@@ -115,6 +116,70 @@ class RedundancyTests(unittest.TestCase):
         (self.root / "one.py").write_text("def a():\n    return 1\n", encoding="utf-8")
         (self.root / "two.py").write_text("def b():\n    return 2\n", encoding="utf-8")
         self.assertEqual(redundancy.function_groups(redundancy.walk(self.root)), [])
+
+
+class BaselineTests(unittest.TestCase):
+    """A gate is only a gate if it fails: these prove the failure path."""
+
+    def setUp(self) -> None:
+        self.directory = tempfile.TemporaryDirectory(prefix="vera-baseline-")
+        self.root = Path(self.directory.name)
+        (self.root / "one.py").write_text(
+            "def alpha(items):\n    total = 0\n    for item in items:\n        total += item\n    return total\n",
+            encoding="utf-8",
+        )
+        (self.root / "two.py").write_text(
+            "def beta(values):\n    count = 0\n    for value in values:\n        count += value\n    return count\n",
+            encoding="utf-8",
+        )
+        self.groups = redundancy.function_groups(redundancy.walk(self.root))
+        self.baseline = self.root / "baseline.json"
+
+    def tearDown(self) -> None:
+        self.directory.cleanup()
+
+    def test_an_unrecorded_shape_is_new(self) -> None:
+        report = redundancy.compare(self.groups, {"groups": []})
+        self.assertEqual(len(report["new"]), 1)
+        self.assertEqual(report["known"], 0)
+
+    def test_a_recorded_shape_is_accepted(self) -> None:
+        redundancy.write_baseline(self.groups, self.baseline)
+        report = redundancy.compare(self.groups, redundancy.load_baseline(self.baseline))
+        self.assertEqual(report["new"], [])
+        self.assertEqual(report["gone"], [])
+        self.assertEqual(report["known"], 1)
+
+    def test_a_vanished_shape_is_stale_not_new(self) -> None:
+        redundancy.write_baseline(self.groups, self.baseline)
+        payload = redundancy.load_baseline(self.baseline)
+        payload["groups"].append({"key": "0" * 16, "label": "gone", "statements": 4, "sites": 2})
+        report = redundancy.compare([], payload)
+        self.assertEqual(report["new"], [])
+        self.assertEqual(len(report["gone"]), 2)
+
+    def test_site_counts_are_not_part_of_identity(self) -> None:
+        redundancy.write_baseline(self.groups, self.baseline)
+        payload = redundancy.load_baseline(self.baseline)
+        payload["groups"][0]["sites"] = 99
+        self.assertEqual(redundancy.compare(self.groups, payload)["new"], [])
+
+    def test_the_check_exits_one_when_the_baseline_is_absent(self) -> None:
+        self.assertEqual(
+            redundancy_module_main(
+                ["--root", str(self.root), "--check", "--baseline", str(self.root / "absent.json")]
+            ),
+            1,
+        )
+
+    def test_the_check_exits_zero_against_a_recorded_baseline(self) -> None:
+        redundancy.write_baseline(self.groups, self.baseline)
+        self.assertEqual(
+            redundancy_module_main(
+                ["--root", str(self.root), "--check", "--baseline", str(self.baseline)]
+            ),
+            0,
+        )
 
 
 class SectionalTests(unittest.TestCase):

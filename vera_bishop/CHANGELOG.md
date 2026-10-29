@@ -3,6 +3,22 @@
 Every entry states what changed, what proves it, and what it supersedes. A
 version that only says "improvements" is not a version.
 
+## 5.2.45 — 2026-10-29 · The folder, counted by group
+
+With all 639 children named, the prose description could be counted: 75 upstream repository
+mirrors, 26 `ArcaneWardrobeRPG-*` builds, 13 `grok-workspace` exports, 9
+`BOOK_NOVEL` copies, 6 `Tripo3d_*` vendor bridges, and 510 items of authored work and
+residue. The index prints the rule beside the counts and names where the rule misses
+(`cocos2d-x-4.zip`, `Megatron-LM-multi-query-attention.zip`).
+
+It also corrects a claim. "From `AI-master.zip` onward the folder is a mirror" was right
+about the middle and wrong about the end: authored zips resume after the mirror span and
+run to position 605. Authored work is not a prefix of this folder.
+
+A pull list follows — fifteen archives that are not re-downloadable, headed by
+`Vera stuff.zip` (4.88 GiB, never opened), with the 75 mirrors and 6 vendor drops marked
+skip. No size is claimed that was not measured.
+
 ## 5.2.44 — 2026-10-29 · 639 of 639 named
 
 The five-page walk was run again and every page diffed name for name against

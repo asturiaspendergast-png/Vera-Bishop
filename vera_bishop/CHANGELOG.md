@@ -3,6 +3,21 @@
 Every entry states what changed, what proves it, and what it supersedes. A
 version that only says "improvements" is not a version.
 
+## 5.2.46 — 2026-10-29 · Vera stuff.zip: identity pinned, contents sealed
+
+The largest object in `Vera files` was described as never opened. It is now measured
+instead: id `1BzpVx4WioOMkJCE12dVb0fZWc6TMr3YS`, 5,241,317,525 bytes, md5
+`f7909d2bfe165d7ad14f27c66f4a2a31`, modified 2026-10-26.
+
+Two routes to its contents were tried and both closed. The Drive download stage refused
+it — 5.2 GiB against a smaller temporary store — and a Range request for the ZIP central
+directory was redirected to `accounts.google.com`, which means the file is not shared for
+anonymous access. Neither is a bug in this repo; both are limits of the environment, and
+both are now written down where the pull list lives, next to the md5 that will verify
+whatever copy is eventually pulled.
+
+No claim is made about the contents. The archive remains unopened.
+
 ## 5.2.45 — 2026-10-29 · The folder, counted by group
 
 With all 639 children named, the prose description could be counted: 75 upstream repository

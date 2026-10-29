@@ -3,6 +3,30 @@
 Every entry states what changed, what proves it, and what it supersedes. A
 version that only says "improvements" is not a version.
 
+## 5.2.34 — 2026-10-29 · M-3: the last gap, and one verifier instead of three
+
+`drive_organization/` sits at the root now: DRIVE_INVENTORY.md, MIGRATION_LOG.md,
+MISSION_PASS_2.md, README.md and REVIEW_QUEUE.md, byte-identical to both
+snapshots and recorded in `drive_organization/PROVENANCE.json`. MASTER_ROADMAP
+S46 named `drive_organization/DRIVE_INVENTORY.md` while no such path existed; it
+resolves now.
+
+S46 is **not** marked done, and the difference is the point: the task is to
+*refresh* the inventory against the current Drive tree, and promotion cannot make
+a document newer than it is. The path is fixed; the refresh stays open.
+
+Three folders were about to carry three near-identical verifiers — the exact
+duplication `make dupes` exists to name. `scripts/check_provenance.py` is the one
+verifier now: files, sizes, hashes, JSON parsing, and an `absent` list that turns
+a decision ("the delivery screenshots stay in the snapshot") into a failing rule.
+`dictionary_pack/check.py` and `deliverables/check.py` are two-line entry points
+over it, so every documented command still works; `make drive` is the third. The
+redundancy baseline was re-recorded afterwards, as an explicit act rather than an
+automatic one.
+
+Pack 8 files · deliverables 5 documents + 1 absent rule · drive_organization 5
+files — 0 failed. Suite 670 tests (5 skipped).
+
 ## 5.2.33 — 2026-10-29 · M-2: the delivery record, and the images left behind
 
 V06.04 said to promote the five terminal documents and leave the screenshots in

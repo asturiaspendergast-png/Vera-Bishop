@@ -58,6 +58,13 @@ vera_bishop/
 │       ├── units.py          dimensional analysis with a round-trip check
 │       └── curriculum.py     the one qaz_academy retriever, with citations
 │
+├── harness/                  the diagnostics toolkit (V10.05)
+│   ├── tags.py               six tags; a Diagnostic carries tag, line and subject
+│   ├── log.py                JSONL logs in logs/, append-only and git-ignored
+│   ├── stats.py              min · p25 · median · p75 · max, ratio, balance band
+│   ├── redundancy.py         identical bytes and identical function shapes, reported
+│   └── sectional.py          one slice of the suite, by name filter
+│
 ├── leaves/                   the things you type
 │   ├── headless.py           run N ticks, print, optionally dump JSON
 │   ├── ask.py                route one request, print the decision and the answer
@@ -91,7 +98,7 @@ vera_bishop/
 │   └── godot_live_check.py   runs the real scene headless and reads the bones back
 │
 ├── vendor/veracodex/         Tom's Codex Möbius 0.3.0, MIT-licensed; reader kept local
-└── tests/                    545 tests, 5 skipped
+└── tests/                    655 tests, 5 skipped
 ```
 
 ## One tick, in order

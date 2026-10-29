@@ -3,6 +3,39 @@
 Every entry states what changed, what proves it, and what it supersedes. A
 version that only says "improvements" is not a version.
 
+## 5.2.29 — 2026-10-29 · The diagnostics harness, built and measuring
+
+V10.05 designed five pieces for "tell me the line and what went wrong" and said
+plainly that nothing was built. All five exist now in `vera_bishop/harness/`,
+each with tests: **tags** (six tags, not sixty; a `Diagnostic` carries its source
+line and its subject), **log** (one JSON object per line in
+`logs/<script>-<date>.jsonl`, append-only, git-ignored, messages clipped at 300
+characters so a record can never become a document), **stats** (min · p25 ·
+median · p75 · max, the max/median ratio, and a median × [0.5, 2.0] band),
+**redundancy** (identical bytes by SHA-256, and identical function *shapes* with
+identifiers blanked) and **sectional** (a name-filtered slice of the existing
+unittest suite — no second test framework).
+
+Measured on this tree rather than asserted:
+
+```
+stats       182 .py files · median 6,547 B · max 50,332 B · ratio 7.69
+            77 files outside the band
+redundancy  1 identical-byte group (15 empty __init__.py) and 9 identical
+            function shapes — 6 copies of save, 5 of open/open_log,
+            4 of the hot_room fixture
+sectional   41 tests match "memory", 16 match "harness"; both slices pass
+manifest    65 nodes, 0 broken
+```
+
+The redundancy report is the first evidence for something V10.03 only argued:
+the persistence modules repeat one `save` body six times. Nothing was merged —
+the tool reports, and a report never rewrites. Compression stays a measurement
+rather than code, because V10.05's own rule is that per-script compression buys
+nothing and git already zlib-compresses objects.
+
+Suite 655 tests (5 skipped).
+
 ## 5.2.28 — 2026-10-29 · The APK's dex, checked; the device lane, written
 
 5.2.27 ended with "nothing was installed on a phone". That is still true — but

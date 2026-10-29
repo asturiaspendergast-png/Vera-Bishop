@@ -79,6 +79,11 @@ TREE: tuple[Node, ...] = (
     Node("limbs", "limbs.android", "capability probe for the APK / Termux host"),
     Node("limbs", "limbs.android_host", "vera-host/1 client: loopback reads of one storage root"),
     Node("limbs", "limbs.stitchrip", "the `vera` builtin inside the StitchRIP shell"),
+    Node("harness", "harness.tags", "six failure tags, and the diagnostic that carries one"),
+    Node("harness", "harness.log", "line-numbered JSONL logs: append-only, git-ignored, tailed on failure"),
+    Node("harness", "harness.stats", "range, median and a balance band for any metric a probe emits"),
+    Node("harness", "harness.redundancy", "byte and structure duplicates, reported and never deleted"),
+    Node("harness", "harness.sectional", "run one branch, volume or track instead of everything"),
 )
 
 

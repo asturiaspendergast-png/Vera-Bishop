@@ -3,6 +3,19 @@
 Every entry states what changed, what proves it, and what it supersedes. A
 version that only says "improvements" is not a version.
 
+## 5.2.39 — 2026-10-29 · Five hops, five IDs
+
+The `BOOK_NOVEL` path was recorded as a path of names. Every hop now carries its
+Drive ID, each read on 2026-10-29: the hierarchy, `StitchReaperguildOS`,
+`01_ANDROID_HOST`, `storage`, `BOOKS_AND_NOVELS`, `BOOK_NOVEL`. `storage` has
+exactly one child, so the books sit in the Android host by structure rather than by
+convention.
+
+A path of names is a description; a path of IDs is something a reader can follow
+without searching for each level first. The five layer IDs under `BOOK_NOVEL` were
+already present, which is why the gap was survivable — but survivable and correct
+are different things.
+
 ## 5.2.38 — 2026-10-29 · BOOK_NOVEL is where the books belong
 
 The 2026-10-29 inventory said `BOOK_NOVEL` was no longer a root child but that the

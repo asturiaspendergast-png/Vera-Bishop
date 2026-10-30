@@ -116,6 +116,59 @@ class RebuildTest(unittest.TestCase):
         self.assertEqual(code, 2)
 
 
+class GenerationTest(unittest.TestCase):
+    """Two readable generations of one file are an ambiguity, not history."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.home = Path(self.tmp.name) / "corpus"
+
+    def _record(self, source: str, parts: int) -> str:
+        from vera_bishop.branches.memory.codex_bridge import CodexBridge
+
+        bridge = CodexBridge(self.home, scope=corpus.ACADEMY_SCOPE)
+        result = bridge.service.inscribe_memory(
+            content=f"{source} body",
+            source=source,
+            scope=corpus.ACADEMY_SCOPE,
+            metadata={"part": 1, "parts": parts},
+        )
+        return result["record"]["memory_id"]
+
+    def test_two_current_generations_of_one_file_are_reported(self):
+        self._record("file:pack/big.txt#part-0001-of-0002", 2)
+        self._record("file:pack/big.txt#part-0001-of-0003", 3)
+
+        report = corpus.check(self.home, markers=())
+        self.assertFalse(report.ok)
+        joined = "\n".join(report.reasons)
+        self.assertIn("2 current generations", joined)
+        self.assertIn("file:pack/big.txt", joined)
+        self.assertIn("rebuild", joined)
+
+    def test_superseding_the_older_generation_clears_the_report(self):
+        older = self._record("file:pack/big.txt#part-0001-of-0002", 2)
+        newer = self._record("file:pack/big.txt#part-0001-of-0003", 3)
+
+        from vera_bishop.branches.memory.codex_bridge import CodexBridge
+
+        bridge = CodexBridge(self.home, scope=corpus.ACADEMY_SCOPE)
+        bridge.service.link_memories(
+            memory_id=newer, related_id=older, relation="supersedes"
+        )
+
+        report = corpus.check(self.home, markers=())
+        self.assertTrue(report.ok, report.reasons)
+
+    def test_parts_of_one_generation_are_not_mistaken_for_two(self):
+        self._record("file:pack/big.txt#part-0001-of-0003", 3)
+        self._record("file:pack/big.txt#part-0002-of-0003", 3)
+
+        report = corpus.check(self.home, markers=())
+        self.assertTrue(report.ok, report.reasons)
+
+
 class RealCorpusTest(unittest.TestCase):
     def test_the_durable_corpus_satisfies_every_marker(self):
         report = corpus.check()

@@ -211,6 +211,38 @@ def _prefix_counts(home: Path, scope: str, prefixes: Iterable[str]) -> dict[str,
     return counts
 
 
+def _current_generations(home: Path, scope: str) -> dict[str, set[int]]:
+    """Parent file -> the part counts of its current chunks.
+
+    A parent with more than one entry has two readable generations at once. The
+    part counts come from the stored metadata, not from parsing the label, so
+    the check does not depend on the naming convention it is guarding.
+    """
+    database = _database(home)
+    families: dict[str, set[int]] = {}
+    if not database.is_file():
+        return families
+    try:
+        with sqlite3.connect(f"file:{database}?mode=ro", uri=True) as connection:
+            rows = connection.execute(
+                "SELECT source, metadata_json FROM memories WHERE scope = ? "
+                "AND source LIKE '%#part-%' AND memory_id NOT IN "
+                "(SELECT related_id FROM memory_links WHERE relation = 'supersedes')",
+                (scope,),
+            ).fetchall()
+    except sqlite3.Error:
+        return families
+    for source, metadata_json in rows:
+        parent = str(source).split("#", 1)[0]
+        try:
+            parts = int(json.loads(metadata_json).get("parts", 0))
+        except (TypeError, ValueError, json.JSONDecodeError):
+            parts = 0
+        if parent and parts:
+            families.setdefault(parent, set()).add(parts)
+    return families
+
+
 @dataclass(frozen=True)
 class CorpusReport:
     """What the corpus currently satisfies, and what it does not."""
@@ -254,6 +286,14 @@ def check(
     durable = is_durable(resolved)
     if require_durable and records and not durable:
         reasons.append(f"{resolved} is not a durable location (it is under /tmp)")
+    for parent, generations in sorted(_current_generations(resolved, scope).items()):
+        if len(generations) > 1:
+            counts_text = ", ".join(str(count) for count in sorted(generations))
+            reasons.append(
+                f"{parent} has {len(generations)} current generations ({counts_text} parts); "
+                "a citation can resolve to more than one record — rebuild so the older "
+                "generation is superseded"
+            )
     counts = _prefix_counts(resolved, scope, (marker.prefix for marker in markers))
     missing: list[str] = []
     for marker in markers:

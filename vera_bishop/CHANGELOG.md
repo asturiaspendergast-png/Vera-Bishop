@@ -3,6 +3,17 @@
 Every entry states what changed, what proves it, and what it supersedes. A
 version that only says "improvements" is not a version.
 
+## 5.2.49 — 2026-10-30 · The corpus refuses two current generations
+
+The supersession fix is only proved after the fact. A later rebuild that failed
+to link an old generation would leave a citation with two answers again, and
+nothing would fail. `corpus --check` now groups the current chunk labels by
+parent file and refuses more than one generation, naming the file, the counts
+and the rebuild that clears it.
+
+Three tests hold it: two generations are reported, superseding the older one
+clears the report, and several parts of one generation are not mistaken for two.
+
 ## 5.2.48 — 2026-10-30 · One current generation per file
 
 The academy corpus had grown a second generation of `academy.json` parts. The

@@ -1,10 +1,11 @@
 """Safe, local text-file ingestion. Files are read as data and are never executed."""
 from __future__ import annotations
 
+import fnmatch
 import os
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterable
 
 from .errors import ValidationError
 from .service import MAX_CONTENT_BYTES, MemoryService
@@ -57,12 +58,30 @@ def _is_sensitive_name(path: Path) -> bool:
     return any(word in name for word in ("password", "credential", "private_key", "private-key"))
 
 
+def _is_excluded(relative_path: str, patterns: tuple[str, ...]) -> bool:
+    """True when a path matches a declared exclusion.
+
+    A pattern ending in ``/`` excludes that directory and everything under it;
+    anything else is matched against the whole relative path, so
+    ``data/academy.json`` names one file and ``site/`` names a generated tree.
+    """
+    relative = relative_path.replace("\\", "/")
+    for pattern in patterns:
+        if pattern.endswith("/"):
+            if relative == pattern[:-1] or relative.startswith(pattern):
+                return True
+        elif fnmatch.fnmatchcase(relative, pattern):
+            return True
+    return False
+
+
 def discover_text_files(
     target: str | Path,
     *,
     include_hidden: bool = False,
     max_files: int = 500,
     max_file_bytes: int = MAX_CONTENT_BYTES,
+    exclude: Iterable[str] = (),
 ) -> dict[str, Any]:
     """Find candidate UTF-8 text files without reading bodies or following symlinks.
 
@@ -81,6 +100,11 @@ def discover_text_files(
         raise ValidationError("max_files must be between 1 and 5000.")
     if max_file_bytes < 1 or max_file_bytes > MAX_DISCOVERY_BYTES:
         raise ValidationError(f"max_file_bytes must be between 1 and {MAX_DISCOVERY_BYTES}.")
+    patterns = tuple(
+        pattern.replace("\\", "/").removeprefix("./").lstrip("/")
+        for pattern in exclude
+        if pattern.strip()
+    )
 
     found: list[Path] = []
     skipped: dict[str, int] = {}
@@ -128,6 +152,10 @@ def discover_text_files(
             if not _is_allowed_text_file(path):
                 note("unsupported_extension")
                 continue
+            relative = path.relative_to(root).as_posix() if root.is_dir() else path.name
+            if _is_excluded(relative, patterns):
+                note("excluded")
+                continue
             size = path.stat().st_size
             if size > max_file_bytes:
                 note("over_size_limit")
@@ -135,7 +163,6 @@ def discover_text_files(
             if size == 0:
                 note("empty_file")
                 continue
-            relative = path.relative_to(root).as_posix() if root.is_dir() else path.name
             source_label = f"file:{root.name}/{relative}" if root.is_dir() else f"file:{path.name}"
             candidates.append(FileCandidate(path.resolve(), source_label, relative, size))
         except (OSError, ValueError):
@@ -151,7 +178,12 @@ def discover_text_files(
         "candidates": candidates,
         "candidate_count": len(candidates),
         "skipped": skipped,
-        "limits": {"max_files": max_files, "max_file_bytes": max_file_bytes, "include_hidden": include_hidden},
+        "limits": {
+            "max_files": max_files,
+            "max_file_bytes": max_file_bytes,
+            "include_hidden": include_hidden,
+            "exclude": list(patterns),
+        },
     }
 
 

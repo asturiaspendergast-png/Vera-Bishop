@@ -35,6 +35,11 @@ class CorpusHomeTest(unittest.TestCase):
 
 
 class DurableHomeTest(unittest.TestCase):
+    def test_the_declared_sources_exclude_build_output(self):
+        academy = {source.label: source for source in corpus.sources()}["qaz_academy"]
+        self.assertIn("data/academy.json", academy.exclude)
+        self.assertIn("site/index.html", academy.exclude)
+
     def test_the_default_home_is_not_under_tmp(self):
         self.assertNotIn(Path("/tmp"), corpus.DEFAULT_HOME.parents)
         self.assertTrue(corpus.is_durable(corpus.DEFAULT_HOME))
@@ -102,6 +107,21 @@ class RebuildTest(unittest.TestCase):
         self.assertEqual(results[0].status, "missing")
         self.assertIn("not in this checkout", results[0].error)
         self.assertFalse(report.ok)
+
+    def test_rebuild_honours_the_sources_declared_exclusions(self):
+        _write(self.source_dir, "data/academy.json", '{"generated": true}')
+        _write(self.source_dir, "site/index.html", "<p>generated</p>")
+        excluded = corpus.Source(
+            label="fixture", path=self.source_dir, scope=corpus.ACADEMY_SCOPE,
+            expected_files=2, exclude=("data/academy.json", "site/"),
+        )
+
+        home = self.root / "corpus"
+        results, report = corpus.rebuild((excluded,), home=home)
+        self.assertEqual(results[0].status, "ingested")
+        self.assertEqual(results[0].discovered, 2)
+        self.assertEqual(report.records, 2)
+        self.assertTrue(corpus.check(home, markers=()).ok)
 
     def test_rebuild_is_idempotent(self):
         home = self.root / "corpus"

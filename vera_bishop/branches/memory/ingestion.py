@@ -276,6 +276,7 @@ def ingest_folder(
     max_file_bytes: int = DEFAULT_MAX_FILE_BYTES,
     max_total_bytes: int = DEFAULT_MAX_TOTAL_BYTES,
     include_hidden: bool = False,
+    exclude: Iterable[str] = (),
     dry_run: bool = False,
     chunk_over_cap: bool = False,
     chunk_chars: int = DEFAULT_CHUNK_CHARS,
@@ -288,7 +289,9 @@ def ingest_folder(
     is skipped unless ``chunk_over_cap`` is set, in which case it must also fit
     ``max_chunked_bytes`` and is streamed in parts. ``max_total_bytes`` is the
     read budget for this one run, so an unchanged re-run still counts against
-    it. ``dry_run`` performs discovery and budget accounting but writes nothing.
+    it. ``exclude`` names paths relative to the root that are deliberately not
+    read; each is counted under ``excluded`` rather than dropped. ``dry_run``
+    performs discovery and budget accounting but writes nothing.
     """
     if not isinstance(scope, str) or not scope.strip():
         raise ValueError("scope must be a non-empty string")
@@ -308,6 +311,7 @@ def ingest_folder(
     discovery = discover_text_files(
         target,
         include_hidden=include_hidden,
+        exclude=exclude,
         max_files=max_files,
         max_file_bytes=discovery_cap,
     )
@@ -493,6 +497,7 @@ def ingest_folder(
             "max_file_bytes": max_file_bytes,
             "max_total_bytes": max_total_bytes,
             "include_hidden": include_hidden,
+            "exclude": list(exclude),
             "chunk_over_cap": chunk_over_cap,
             "chunk_chars": chunk_chars,
             "max_chunked_bytes": max_chunked_bytes,

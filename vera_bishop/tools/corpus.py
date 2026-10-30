@@ -16,6 +16,9 @@ This tool makes the corpus a declared artefact instead of a lucky directory:
   smaller corpus;
 * it declares **markers** — sources that must exist after a rebuild — so "rebuilt"
   cannot mean "ingested something";
+* it declares **exclusions** — build output that the tree already regenerates,
+  such as ``data/academy.json`` and ``site/index.html`` — so a rebuild does not
+  pay to store the bytes the build just wrote;
 * ``--check`` is read-only and exits non-zero when the corpus is absent, short, or
   missing a marker. ``--rebuild`` ingests the declared sources into the home and
   then runs the same check.
@@ -71,6 +74,7 @@ class Source:
     max_file_bytes: int = 1_000_000
     max_total_bytes: int = 90_000_000
     chunk_chars: int = 120_000
+    exclude: tuple[str, ...] = ()
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -79,6 +83,7 @@ class Source:
             "scope": self.scope,
             "expected_files": self.expected_files,
             "exists": self.path.is_dir(),
+            "exclude": list(self.exclude),
         }
 
 
@@ -106,6 +111,7 @@ def sources(workspace: Path = WORKSPACE) -> tuple[Source, ...]:
             scope=ACADEMY_SCOPE,
             expected_files=400,
             max_total_bytes=20_000_000,
+            exclude=("data/academy.json", "site/index.html"),
         ),
         Source(
             label="qaz_education",
@@ -556,6 +562,7 @@ def rebuild(
                 max_files=max(source.expected_files + 50, 100),
                 max_file_bytes=source.max_file_bytes,
                 max_total_bytes=source.max_total_bytes,
+                exclude=source.exclude,
             )
         except Exception as exc:  # a rebuild failure must be reported, not raised
             results.append(SourceResult(source.label, str(source.path), source.scope,

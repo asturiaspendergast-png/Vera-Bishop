@@ -3,6 +3,25 @@
 Every entry states what changed, what proves it, and what it supersedes. A
 version that only says "improvements" is not a version.
 
+## 5.2.52 — 2026-10-30 · A rebuild does not store its own output
+
+A declared source can now name `exclude` paths. Discovery skips them, counts each
+under `skipped_by_reason["excluded"]`, and the bridge carries the list through, so
+nothing disappears silently.
+
+The academy source excludes `data/academy.json` and `site/index.html`: both are
+written by `qaz_academy build`, both are already in Git, and together they are the
+largest avoidable share of the corpus. Measured from the live corpus, those two
+parents are 116 records and 13,674,530 bytes — 22.0% of all content and 92% of
+every superseded byte (57 records, 6,749,667 bytes).
+
+The existing corpus is unchanged. Nothing is deleted and the old records stay
+readable; the saving applies to the next corpus built from an empty home.
+
+Three tests hold it: discovery counts exclusions without reading them, a rebuild
+honours a source's declared exclusions, and the declared academy source names its
+own build output.
+
 ## 5.2.51 — 2026-10-30 · The cost names the files that own it
 
 `corpus --cost` now groups content by parent file, summing chunked parts, and

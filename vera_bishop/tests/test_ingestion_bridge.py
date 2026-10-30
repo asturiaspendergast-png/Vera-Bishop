@@ -71,6 +71,22 @@ class TestIngestion(unittest.TestCase):
         self.assertEqual(skipped.get("unsupported_extension"), 1)
         self.assertEqual(skipped.get("sensitive_name"), 1)
 
+    def test_declared_exclusions_are_counted_and_never_read(self):
+        self.write("keep.md", "# keep")
+        self.write("data/academy.json", '{"generated": true}')
+        self.write("site/index.html", "<p>generated</p>")
+
+        report = self.bridge.ingest_folder(
+            self.root, exclude=("data/academy.json", "site/")
+        )
+        self.assertEqual(report["created"], 1)
+        self.assertEqual(report["files_discovered"], 1)
+        self.assertEqual(report["skipped_by_reason"].get("excluded"), 2)
+        self.assertEqual(
+            [item["source"] for item in report["items"]], ["file:corpus/keep.md"]
+        )
+        self.assertEqual(report["limits"]["exclude"], ["data/academy.json", "site/"])
+
     def test_total_budget_stops_a_long_run(self):
         self.write("a.txt", "a" * 90)
         self.write("b.txt", "b" * 90)

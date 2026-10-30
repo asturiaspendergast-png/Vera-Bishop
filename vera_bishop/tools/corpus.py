@@ -270,6 +270,185 @@ class CorpusReport:
         }
 
 
+@dataclass(frozen=True)
+class FamilyCost:
+    """One parent file's share of the corpus, chunked parts summed."""
+
+    parent: str
+    records: int
+    bytes: int
+    history_records: int
+    history_bytes: int
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "parent": self.parent,
+            "records": self.records,
+            "bytes": self.bytes,
+            "history_records": self.history_records,
+            "history_bytes": self.history_bytes,
+        }
+
+
+@dataclass(frozen=True)
+class CorpusCost:
+    """Where the bytes go, measured from the file rather than guessed.
+
+    ``file_bytes`` is the main SQLite file, not its ``-wal`` sidecar; the
+    sidecar is transient and SQLite folds it back in at checkpoint.
+    """
+
+    home: str
+    file_bytes: int
+    page_size: int
+    pages: int
+    free_pages: int
+    records: int
+    sources: int
+    content_bytes: int
+    metadata_bytes: int
+    superseded_records: int
+    superseded_bytes: int
+    families: tuple[FamilyCost, ...] = ()
+
+    @property
+    def free_bytes(self) -> int:
+        """Bytes a ``VACUUM`` could hand back, from pages marked free."""
+        return self.page_size * self.free_pages
+
+    @property
+    def history_share(self) -> float:
+        """Superseded content as a fraction of all stored content."""
+        return self.superseded_bytes / self.content_bytes if self.content_bytes else 0.0
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "home": self.home,
+            "file_bytes": self.file_bytes,
+            "page_size": self.page_size,
+            "pages": self.pages,
+            "free_pages": self.free_pages,
+            "free_bytes": self.free_bytes,
+            "records": self.records,
+            "sources": self.sources,
+            "content_bytes": self.content_bytes,
+            "metadata_bytes": self.metadata_bytes,
+            "superseded_records": self.superseded_records,
+            "superseded_bytes": self.superseded_bytes,
+            "families": [family.as_dict() for family in self.families],
+            "history_share": self.history_share,
+        }
+
+
+def cost(
+    home: str | Path | None = None, *, scope: str = ACADEMY_SCOPE, families: int = 10
+) -> CorpusCost:
+    """Measure one scope of the corpus. Read-only; a missing file measures zero."""
+    resolved = home_path(home)
+    database = _database(resolved)
+    empty = CorpusCost(str(resolved), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+    if not database.is_file():
+        return empty
+    try:
+        with sqlite3.connect(f"file:{database}?mode=ro", uri=True) as connection:
+            page_size = int(connection.execute("PRAGMA page_size").fetchone()[0])
+            pages = int(connection.execute("PRAGMA page_count").fetchone()[0])
+            free_pages = int(connection.execute("PRAGMA freelist_count").fetchone()[0])
+            records, content_bytes, metadata_bytes, sources = connection.execute(
+                "SELECT COUNT(*), COALESCE(SUM(LENGTH(content)), 0), "
+                "COALESCE(SUM(LENGTH(metadata_json)), 0), COUNT(DISTINCT source) "
+                "FROM memories WHERE scope = ?",
+                (scope,),
+            ).fetchone()
+            superseded, superseded_bytes = connection.execute(
+                "SELECT COUNT(*), COALESCE(SUM(LENGTH(content)), 0) FROM memories "
+                "WHERE scope = ? AND memory_id IN "
+                "(SELECT related_id FROM memory_links WHERE relation = 'supersedes')",
+                (scope,),
+            ).fetchone()
+            family_rows = connection.execute(
+                "SELECT CASE WHEN source LIKE '%#part-%' "
+                "THEN substr(source, 1, instr(source, '#') - 1) ELSE source END AS parent, "
+                "COUNT(*), COALESCE(SUM(LENGTH(content)), 0), "
+                "COALESCE(SUM(CASE WHEN memory_id IN (SELECT related_id FROM memory_links "
+                "WHERE relation = 'supersedes') THEN 1 ELSE 0 END), 0), "
+                "COALESCE(SUM(CASE WHEN memory_id IN (SELECT related_id FROM memory_links "
+                "WHERE relation = 'supersedes') THEN LENGTH(content) ELSE 0 END), 0) "
+                "FROM memories WHERE scope = ? GROUP BY parent ORDER BY 3 DESC LIMIT ?",
+                (scope, families),
+            ).fetchall()
+    except sqlite3.Error:
+        return empty
+    return CorpusCost(
+        home=str(resolved),
+        file_bytes=database.stat().st_size,
+        page_size=page_size,
+        pages=pages,
+        free_pages=free_pages,
+        records=int(records),
+        sources=int(sources),
+        content_bytes=int(content_bytes),
+        metadata_bytes=int(metadata_bytes),
+        families=tuple(
+            FamilyCost(str(parent), int(count), int(total), int(history), int(history_total))
+            for parent, count, total, history, history_total in family_rows
+        ),
+        superseded_records=int(superseded),
+        superseded_bytes=int(superseded_bytes),
+    )
+
+
+@dataclass(frozen=True)
+class CompactResult:
+    """Whether a vacuum ran, and what it changed. History is never dropped."""
+
+    applied: bool
+    reason: str = ""
+    before: CorpusCost | None = None
+    after: CorpusCost | None = None
+
+    @property
+    def reclaimed_bytes(self) -> int:
+        if self.before is None or self.after is None:
+            return 0
+        return max(0, self.before.file_bytes - self.after.file_bytes)
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "applied": self.applied,
+            "reason": self.reason,
+            "reclaimed_bytes": self.reclaimed_bytes,
+            "before": self.before.as_dict() if self.before else None,
+            "after": self.after.as_dict() if self.after else None,
+        }
+
+
+def compact(home: str | Path | None = None, *, scope: str = ACADEMY_SCOPE) -> CompactResult:
+    """Rewrite the file without free pages. Records, including history, stay.
+
+    Refuses a corpus that fails its ambiguity check: a vacuum is a rewrite, and
+    rewriting a corpus whose citations are unresolved would bury the evidence
+    behind a fresh file that looks healthy.
+    """
+    resolved = home_path(home)
+    report = check(resolved, markers=(), scope=scope)
+    if not report.ok:
+        return CompactResult(
+            False,
+            "the corpus does not pass its check, so it was not compacted: "
+            + "; ".join(report.reasons),
+        )
+    before = cost(resolved, scope=scope)
+    if before.file_bytes == 0:
+        return CompactResult(False, f"no corpus file at {resolved}")
+    try:
+        with sqlite3.connect(str(_database(resolved))) as connection:
+            connection.execute("VACUUM")
+    except sqlite3.Error as exc:
+        return CompactResult(False, f"VACUUM failed: {exc}", before)
+    return CompactResult(True, "", before, cost(resolved, scope=scope))
+
+
 def check(
     home: str | Path | None = None,
     *,
@@ -418,6 +597,23 @@ def _summarise(results: list[SourceResult], report: CorpusReport) -> None:
     print("  state   " + ("ok: every declared marker is present" if report.ok else "INCOMPLETE"))
 
 
+def _summarise_cost(measured: CorpusCost) -> None:
+    print(f"cost      {measured.home}")
+    print(f"  file    {measured.file_bytes:,} bytes   "
+          f"{measured.pages} pages x {measured.page_size}")
+    print(f"  content {measured.content_bytes:,} bytes   "
+          f"metadata {measured.metadata_bytes:,} bytes")
+    print(f"  history {measured.superseded_records} superseded records, "
+          f"{measured.superseded_bytes:,} bytes "
+          f"({measured.history_share:.1%} of content)")
+    for family in measured.families:
+        label = family.parent if len(family.parent) <= 72 else "…" + family.parent[-71:]
+        print(f"  largest {family.bytes:>10,} bytes  {family.records:>4} records "
+              f"({family.history_records} superseded, {family.history_bytes:,} bytes)  "
+              f"{label}")
+    print(f"  free    {measured.free_bytes:,} bytes in {measured.free_pages} pages")
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="vera-corpus",
@@ -426,6 +622,8 @@ def main(argv: list[str] | None = None) -> int:
     action = parser.add_mutually_exclusive_group()
     action.add_argument("--check", action="store_true", help="verify the corpus (default)")
     action.add_argument("--rebuild", action="store_true", help="ingest the declared sources, then check")
+    action.add_argument("--cost", action="store_true", help="measure the file: content, history, free pages")
+    action.add_argument("--compact", action="store_true", help="vacuum a corpus that passes its check")
     parser.add_argument("--home", help=f"corpus directory (default: ${HOME_ENV} or {DEFAULT_HOME})")
     parser.add_argument("--dry-run", action="store_true", help="with --rebuild: list sources, write nothing")
     parser.add_argument("--json", action="store_true", help="print the raw report")
@@ -433,23 +631,43 @@ def main(argv: list[str] | None = None) -> int:
 
     declared = sources()
     results: list[SourceResult] = []
+    measured: CorpusCost | None = None
+    vacuumed: CompactResult | None = None
     if args.rebuild:
         results, report = rebuild(declared, home=args.home, dry_run=args.dry_run)
     else:
         report = check(args.home)
+        if args.cost:
+            measured = cost(args.home)
+        elif args.compact:
+            vacuumed = compact(args.home)
+            measured = vacuumed.after or vacuumed.before
 
     if args.json:
         print(json.dumps(
             {"sources": [source.as_dict() for source in declared],
              "results": [result.as_dict() for result in results],
-             "corpus": report.as_dict()},
+             "corpus": report.as_dict(),
+             "cost": measured.as_dict() if measured else None,
+             "compaction": vacuumed.as_dict() if vacuumed else None},
             indent=2, sort_keys=True,
         ))
     else:
         _summarise(results, report)
+        if measured is not None:
+            _summarise_cost(measured)
+        if vacuumed is not None:
+            if vacuumed.applied and vacuumed.before and vacuumed.after:
+                print(f"compacted {vacuumed.before.file_bytes:,} -> "
+                      f"{vacuumed.after.file_bytes:,} bytes "
+                      f"(reclaimed {vacuumed.reclaimed_bytes:,})")
+            else:
+                print(f"not compacted: {vacuumed.reason}", file=sys.stderr)
 
     if any(result.status in {"missing", "error"} for result in results):
         return 2
+    if vacuumed is not None and not vacuumed.applied:
+        return 1
     return 0 if report.ok else 1
 
 

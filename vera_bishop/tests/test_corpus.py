@@ -25,6 +25,15 @@ def _write(root: Path, relative: str, text: str) -> Path:
     return path
 
 
+class CorpusHomeTest(unittest.TestCase):
+    """A throwaway corpus home for tests that inscribe real records."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.home = Path(self.tmp.name) / "corpus"
+
+
 class DurableHomeTest(unittest.TestCase):
     def test_the_default_home_is_not_under_tmp(self):
         self.assertNotIn(Path("/tmp"), corpus.DEFAULT_HOME.parents)
@@ -116,13 +125,84 @@ class RebuildTest(unittest.TestCase):
         self.assertEqual(code, 2)
 
 
-class GenerationTest(unittest.TestCase):
-    """Two readable generations of one file are an ambiguity, not history."""
+class CostTest(CorpusHomeTest):
+    """The corpus is measured, and a vacuum never buys space with history."""
 
-    def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self.tmp.cleanup)
-        self.home = Path(self.tmp.name) / "corpus"
+    def _record(self, source: str, text: str, *, parts: int = 0) -> str:
+        from vera_bishop.branches.memory.codex_bridge import CodexBridge
+
+        bridge = CodexBridge(self.home, scope=corpus.ACADEMY_SCOPE)
+        result = bridge.service.inscribe_memory(
+            content=text,
+            source=source,
+            scope=corpus.ACADEMY_SCOPE,
+            metadata={"parts": parts} if parts else {},
+        )
+        return result["record"]["memory_id"]
+
+    def _supersede(self, newer: str, older: str) -> None:
+        from vera_bishop.branches.memory.codex_bridge import CodexBridge
+
+        bridge = CodexBridge(self.home, scope=corpus.ACADEMY_SCOPE)
+        bridge.service.link_memories(
+            memory_id=newer, related_id=older, relation="supersedes"
+        )
+
+    def test_cost_separates_live_content_from_history(self):
+        older = self._record("file:pack/old.txt", "x" * 400)
+        newer = self._record("file:pack/new.txt", "y" * 100)
+        self._supersede(newer, older)
+
+        measured = corpus.cost(self.home)
+        self.assertEqual(measured.records, 2)
+        self.assertEqual(measured.superseded_records, 1)
+        self.assertEqual(measured.superseded_bytes, 400)
+        self.assertEqual(measured.content_bytes, 500)
+        self.assertGreaterEqual(measured.file_bytes, measured.content_bytes)
+        self.assertGreaterEqual(measured.free_bytes, 0)
+        self.assertAlmostEqual(measured.history_share, 0.8)
+
+    def test_cost_attributes_bytes_to_the_parent_file(self):
+        self._record("file:pack/big.txt#part-0001-of-0002", "a" * 300, parts=2)
+        self._record("file:pack/big.txt#part-0002-of-0002", "b" * 300, parts=2)
+        older = self._record("file:pack/old.txt", "x" * 50)
+        newer = self._record("file:pack/new.txt", "y" * 10)
+        self._supersede(newer, older)
+
+        measured = corpus.cost(self.home)
+        self.assertEqual(measured.families[0].parent, "file:pack/big.txt")
+        self.assertEqual(measured.families[0].records, 2)
+        self.assertEqual(measured.families[0].bytes, 600)
+        self.assertEqual(measured.families[0].history_records, 0)
+        by_parent = {family.parent: family for family in measured.families}
+        self.assertEqual(by_parent["file:pack/old.txt"].history_bytes, 50)
+
+    def test_compaction_keeps_every_record_including_history(self):
+        older = self._record("file:pack/old.txt", "x" * 400)
+        newer = self._record("file:pack/new.txt", "y" * 100)
+        self._supersede(newer, older)
+
+        result = corpus.compact(self.home)
+        self.assertTrue(result.applied, result.reason)
+        self.assertGreaterEqual(result.reclaimed_bytes, 0)
+        self.assertIsNotNone(result.after)
+        self.assertEqual(result.after.records, 2)
+        self.assertEqual(result.after.superseded_records, 1)
+        self.assertTrue(corpus.check(self.home, markers=()).ok)
+
+    def test_compaction_refuses_a_corpus_that_fails_its_check(self):
+        self._record("file:pack/big.txt#part-0001-of-0002", "a" * 100, parts=2)
+        self._record("file:pack/big.txt#part-0001-of-0003", "b" * 100, parts=3)
+        before = corpus.cost(self.home)
+
+        result = corpus.compact(self.home)
+        self.assertFalse(result.applied)
+        self.assertIn("does not pass", result.reason)
+        self.assertEqual(corpus.cost(self.home).records, before.records)
+
+
+class GenerationTest(CorpusHomeTest):
+    """Two readable generations of one file are an ambiguity, not history."""
 
     def _record(self, source: str, parts: int) -> str:
         from vera_bishop.branches.memory.codex_bridge import CodexBridge

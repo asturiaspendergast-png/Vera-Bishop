@@ -3,6 +3,41 @@
 Every entry states what changed, what proves it, and what it supersedes. A
 version that only says "improvements" is not a version.
 
+## 5.2.51 — 2026-10-30 · The cost names the files that own it
+
+`corpus --cost` now groups content by parent file, summing chunked parts, and
+prints the ten largest with their record and superseded counts, so the total is
+attributable instead of abstract.
+
+Measured: the ten largest parents hold 48.6 MB of 62.1 MB (78%), and two of them
+are this repository's own generated output — `qaz_academy/data/academy.json`
+(6.99 MB) and `qaz_academy/site/index.html` (6.68 MB). Their previous generations
+account for 6.75 MB of the 7.34 MB held as superseded history (92%), yet the file
+has no free pages, so compaction reclaims nothing: the cost is the content.
+Whether the corpus should keep ingesting build output is a separate decision,
+now one that can be made from names rather than a total.
+
+One test holds the attribution: two chunks of one file count as a single parent,
+the largest parent sorts first, and history bytes are attributed to the file that
+holds them.
+
+## 5.2.50 — 2026-10-30 · The corpus reports what it costs
+
+`corpus --cost` measures the file instead of guessing: bytes on disk, live
+content, metadata, free pages, and the share held by superseded records.
+`corpus --compact` vacuums a corpus that passes its check and reports the bytes
+reclaimed. History is never dropped — a vacuum rewrites the file without free
+pages and leaves every record, superseded ones included, in place.
+
+Measured on the academy corpus: 64,479,232 bytes for 1022 records, 62.1 MB of
+content, 7.0 MB of it superseded history (11.8%), and no free pages. Compaction
+reclaimed 20,480 bytes — five partially filled pages — so the file is already
+dense: the cost is the content, not fragmentation, and deleting history is the
+only way to shrink it meaningfully.
+
+Three tests hold it: cost separates live content from history, compaction keeps
+every record, and compaction refuses a corpus that fails its own check.
+
 ## 5.2.49 — 2026-10-30 · The corpus refuses two current generations
 
 The supersession fix is only proved after the fact. A later rebuild that failed

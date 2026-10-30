@@ -26,11 +26,13 @@ read without pretending the codex's 1 MB record cap does not exist.
 Re-ingesting the same tree is idempotent: the vendor reader hashes the body and
 returns ``unchanged`` instead of writing a second record. A changed file
 supersedes the old record, keeping the original. A changed chunked file
-supersedes the parts that shared its source label.
+supersedes every prior part of that file, even when the part count changed and
+no old part label survives.
 """
 from __future__ import annotations
 
 import hashlib
+import re
 from pathlib import Path
 from typing import Any, Iterable
 
@@ -70,6 +72,23 @@ def _check_chunking(chunk_chars: int, max_parts: int, max_chunked_bytes: int) ->
         raise ValueError("max_parts must be at least 1")
     if not 1 <= max_chunked_bytes <= MAX_CHUNKED_FILE_BYTES:
         raise ValueError(f"max_chunked_bytes must be between 1 and {MAX_CHUNKED_FILE_BYTES}")
+
+
+def _supersede(service: MemoryService, memory_id: str, previous: Iterable[dict[str, Any]]) -> int:
+    """Link one current part to every older part it replaces. Returns the count."""
+    linked = 0
+    for old in list(previous)[:50]:
+        old_id = str(old.get("memory_id", ""))
+        if not old_id or old_id == memory_id:
+            continue
+        service.link_memories(
+            memory_id=memory_id,
+            related_id=old_id,
+            relation="supersedes",
+            reason="A newer part of the same file replaced this one.",
+        )
+        linked += 1
+    return linked
 
 
 def _readable_text(path: Path) -> Path:
@@ -138,9 +157,22 @@ def ingest_chunked_text_file(
     parent_digest = parent_hash.hexdigest()
     part_ids: list[str] = []
     chunks_created = chunks_unchanged = chunks_failed = 0
+    superseded = 0
     bytes_stored = 0
     char_start = 0
     index = 0
+
+    # Find the previous generation of this file by prefix, then key it by part
+    # index. The label's ``of-NNNN`` suffix changes whenever the part count does,
+    # so an exact-label lookup would miss every old part and leave it orphaned.
+    prior_parts = service.find_source_prefix_records(
+        prefix=f"{source_label}#part-", scope=scope
+    )
+    by_index: dict[int, list[dict[str, Any]]] = {}
+    for old in prior_parts:
+        match = re.search(r"#part-(\d{4})-of-", str(old.get("source", "")))
+        if match:
+            by_index.setdefault(int(match.group(1)), []).append(old)
 
     with resolved.open("r", encoding="utf-8", errors="strict") as handle:
         while True:
@@ -151,14 +183,19 @@ def ingest_chunked_text_file(
             char_end = char_start + len(chunk)
             digest = content_digest(chunk)
             part_source = f"{source_label}#part-{index:04d}-of-{parts:04d}"
-            previous = service.find_source_records(source=part_source, scope=scope)
+            previous = by_index.get(index, [])
             existing = next(
                 (record for record in previous if record.get("content_hash") == digest),
                 None,
             )
             if existing is not None:
+                # The part itself is current, but an older generation of the same
+                # file may still sit beside it under a different ``of-NNNN``
+                # label. Retiring those is what makes the current part the only
+                # answer to a citation, without deleting the history.
                 chunks_unchanged += 1
                 part_ids.append(existing["memory_id"])
+                superseded += _supersede(service, existing["memory_id"], previous)
                 char_start = char_end
                 continue
 
@@ -193,22 +230,28 @@ def ingest_chunked_text_file(
                 continue
 
             newly_stored = len(chunk.encode("utf-8"))
-            for old in previous[:50]:
-                service.link_memories(
-                    memory_id=record["memory_id"],
-                    related_id=old["memory_id"],
-                    relation="supersedes",
-                    reason="The source file changed on re-ingestion.",
-                )
+            superseded += _supersede(service, record["memory_id"], previous)
             chunks_created += 1
             bytes_stored += newly_stored
             part_ids.append(record["memory_id"])
             char_start = char_end
 
+    # A file that shrank left parts with no same-index successor. The final part
+    # supersedes them, so no generation is left unlinked and readable as current.
+    if part_ids:
+        stale = [
+            old
+            for prior_index, olds in by_index.items()
+            if prior_index > parts
+            for old in olds
+        ]
+        superseded += _supersede(service, part_ids[-1], stale)
+
     return {
         "created": chunks_created > 0,
         "unchanged": chunks_created == 0 and chunks_failed == 0,
         "source": source_label,
+        "superseded": superseded,
         "parts": parts,
         "chunks_created": chunks_created,
         "chunks_unchanged": chunks_unchanged,
@@ -378,6 +421,7 @@ def ingest_folder(
                     "chunks_created": result["chunks_created"],
                     "chunks_unchanged": result["chunks_unchanged"],
                     "chunks_failed": result["chunks_failed"],
+                    "superseded": result["superseded"],
                     "parent_sha256": result["parent_sha256"],
                 }
             )

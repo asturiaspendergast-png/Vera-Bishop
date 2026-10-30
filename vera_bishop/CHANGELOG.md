@@ -3,6 +3,32 @@
 Every entry states what changed, what proves it, and what it supersedes. A
 version that only says "improvements" is not a version.
 
+## 5.2.48 — 2026-10-30 · One current generation per file
+
+The academy corpus had grown a second generation of `academy.json` parts. The
+cause was in the part label: `#part-0007-of-0029` names the total, so a file that
+gained a part changed every label at once. Re-ingestion looked for the old record
+by its exact label, found nothing, and left the previous generation readable — so
+one citation had two answers, part 7 of 29 and part 7 of 30.
+
+Chunked ingestion now finds the previous generation by source prefix and part
+index, not by the full label, and links every older part to its replacement with
+`supersedes` — including when the new part is itself unchanged. Parts beyond the
+new count are superseded by the final part, so a file that shrinks cannot strand a
+tail. Reads (`_load_records`, and therefore recall and QAZ's evidence walk) exclude
+superseded records by default; `find_source_records` still returns history by
+exact label, and `include_superseded=True` restores the old scan when a caller
+wants history.
+
+The durable corpus was reconciled by a normal rebuild, not by deleting it:
+`python -m vera_bishop.tools.corpus --rebuild` reports 1022 records with 91
+superseded, `academy.json` holds 59 stored parts and **30 current**, and `qaz next`
+prints one record for part 7 instead of two. 931 records are current.
+
+Proved by `test_a_changed_part_count_supersedes_the_older_generation`: a file is
+ingested at two parts, changed to three, and the test asserts three current parts,
+all from the new generation, with the old parts kept rather than deleted.
+
 ## 5.2.47 — 2026-10-29 · Eight archives pulled, three were already here
 
 The pull list was acted on instead of trusted. Eight archives were fetched, and every file

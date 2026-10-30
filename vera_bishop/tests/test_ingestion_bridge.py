@@ -190,6 +190,45 @@ class TestIngestion(unittest.TestCase):
         self.assertEqual(again["chunks_unchanged"], 3)
         self.assertEqual(again["records_after"], 3)
 
+    def test_a_changed_part_count_supersedes_the_older_generation(self):
+        """A file that grows or shrinks must not orphan the parts it replaces.
+
+        The part label carries the total (``#part-0001-of-0002``), so a change
+        from two parts to three changes every label. Matching on the label alone
+        left the whole previous generation readable, and one citation resolved
+        to two records. This is the regression test for that.
+        """
+        content = self._large_text(120_000)
+        self.write("big.txt", content)
+        first = self.bridge.ingest_folder(
+            self.root, max_file_bytes=1000, max_total_bytes=1_000_000,
+            chunk_over_cap=True, chunk_chars=100_000,
+        )
+        self.assertEqual(first["items"][0]["parts"], 2)
+
+        self.write("big.txt", content + "\nTAILMARK2 " + "z" * 500)
+        second = self.bridge.ingest_folder(
+            self.root, max_file_bytes=1000, max_total_bytes=1_000_000,
+            chunk_over_cap=True, chunk_chars=60_000,
+        )
+        self.assertEqual(second["items"][0]["parts"], 3)
+        self.assertGreaterEqual(second["items"][0]["superseded"], 2)
+
+        all_parts = self.bridge.service.find_source_prefix_records(
+            prefix="file:corpus/big.txt#part-", scope="vera-bishop"
+        )
+        current = [
+            record.to_dict()
+            for record in self.bridge.service._load_records(scope="vera-bishop")
+        ]
+        current_parts = [record for record in current if "#part-" in record["source"]]
+        self.assertEqual(len(current_parts), 3)
+        self.assertEqual(
+            {record["metadata"]["parts"] for record in current_parts}, {3}
+        )
+        self.assertGreater(len(all_parts), len(current_parts), "history is kept, not deleted")
+        self.assertTrue(self.bridge.recall("TAILMARK2", kind="source"))
+
     def test_chunking_is_opt_in(self):
         self.write("big.txt", self._large_text(2000))
 

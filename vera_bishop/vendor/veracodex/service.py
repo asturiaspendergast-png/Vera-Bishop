@@ -189,6 +189,26 @@ class MemoryService:
             ).fetchall()
         return [self.record_from_row(row).to_dict() for row in rows]
 
+    def find_source_prefix_records(
+        self, *, prefix: str, scope: str, limit: int = 500
+    ) -> list[dict[str, Any]]:
+        """Return every record whose source label starts with ``prefix``.
+
+        Chunked sources carry their part count in the label
+        (``#part-0007-of-0029``), so a file that grows or shrinks a part changes
+        every label at once. Matching on the prefix lets a re-ingest find the
+        previous generation of *that file* even when no exact label survives,
+        which is what makes orphaned parts impossible rather than unlikely.
+        """
+        escaped = prefix.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        with self.db.connect() as connection:
+            rows = connection.execute(
+                "SELECT * FROM memories WHERE scope = ? AND source LIKE ? ESCAPE '\\' "
+                "ORDER BY created_at DESC, memory_id DESC LIMIT ?",
+                (scope, escaped + "%", max(1, int(limit))),
+            ).fetchall()
+        return [self.record_from_row(row).to_dict() for row in rows]
+
     def _load_records(
         self,
         *,
@@ -196,12 +216,24 @@ class MemoryService:
         scope: str | None = None,
         order: str = "ASC",
         max_records: int | None = None,
+        include_superseded: bool = False,
     ) -> list[MemoryRecord]:
+        """Load records, by default only the current generation.
+
+        A record that another record links to with ``supersedes`` is history: it
+        stays readable by id and by exact source lookup, but it is not memory in
+        the present tense. Re-ingesting a changed file therefore cannot make one
+        citation resolve to two answers.
+        """
         if order not in {"ASC", "DESC"}:
             raise ValidationError("Record order must be ASC or DESC.")
         cap = min(max_records or self.max_scan_records, self.max_scan_records)
         clauses: list[str] = []
         params: list[Any] = []
+        if not include_superseded:
+            clauses.append(
+                "memory_id NOT IN (SELECT related_id FROM memory_links WHERE relation = 'supersedes')"
+            )
         if kind:
             clauses.append("kind = ?")
             params.append(self._enum_value(kind, MemoryKind, "memory kind"))

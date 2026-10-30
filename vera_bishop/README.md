@@ -177,7 +177,9 @@ either cap appears in `skipped_by_reason` — it is not silently dropped. Add
 carries its part number, exact character offsets, its own SHA-256 and the parent
 file's SHA-256. Defaults are 120,000 characters per part, 64 MB per file and 1,000
 parts; beyond that it is reported, never truncated. Re-running the same tree is
-idempotent; a changed file supersedes its old record.
+idempotent; a changed file supersedes its old record. A changed *chunked* file
+supersedes every prior part of that file, even when the part count changed and no
+old label survives, and reads return only the current generation.
 
 Measured on the full QAZ corpus in a fresh codex: **397 files, 10,132,172 bytes,
 57 parts, 452 records, 0 failures**, then **397 files and 57 parts unchanged** on

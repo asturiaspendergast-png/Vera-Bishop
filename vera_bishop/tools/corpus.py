@@ -455,6 +455,147 @@ def compact(home: str | Path | None = None, *, scope: str = ACADEMY_SCOPE) -> Co
     return CompactResult(True, "", before, cost(resolved, scope=scope))
 
 
+#: How many previous corpus homes stay beside the active one.
+RETAINED_GENERATIONS = 1
+
+
+@dataclass(frozen=True)
+class RetainedCorpus:
+    """One corpus home kept beside the active one, measured not assumed."""
+
+    path: str
+    records: int
+    file_bytes: int
+    kept: bool
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "path": self.path,
+            "records": self.records,
+            "file_bytes": self.file_bytes,
+            "kept": self.kept,
+        }
+
+
+@dataclass(frozen=True)
+class RetentionReport:
+    """What is kept beside the active corpus, and what a prune would remove."""
+
+    home: str
+    policy: str
+    active_records: int
+    active_bytes: int
+    active_ok: bool
+    retained: tuple[RetainedCorpus, ...] = ()
+    removed: tuple[str, ...] = ()
+    reason: str = ""
+
+    @property
+    def prunable(self) -> tuple[str, ...]:
+        return tuple(item.path for item in self.retained if not item.kept)
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "home": self.home,
+            "policy": self.policy,
+            "active_records": self.active_records,
+            "active_bytes": self.active_bytes,
+            "active_ok": self.active_ok,
+            "retained": [item.as_dict() for item in self.retained],
+            "prunable": list(self.prunable),
+            "removed": list(self.removed),
+            "reason": self.reason,
+        }
+
+
+def _retained_homes(home: Path, keep: int) -> tuple[RetainedCorpus, ...]:
+    """Archived generations beside ``home``, newest first, the newest kept."""
+    prefix = home.name + ".prev"
+    parent = home.parent
+    if not parent.is_dir():
+        return ()
+    archives = [
+        child
+        for child in parent.iterdir()
+        if child.is_dir() and not child.is_symlink() and child.name.startswith(prefix)
+    ]
+    archives.sort(key=lambda child: child.stat().st_mtime, reverse=True)
+    retained = []
+    for index, archive in enumerate(archives):
+        records, _ = _counts(archive, ACADEMY_SCOPE)
+        database = _database(archive)
+        retained.append(
+            RetainedCorpus(
+                path=str(archive),
+                records=records,
+                file_bytes=database.stat().st_size if database.is_file() else 0,
+                kept=index < keep,
+            )
+        )
+    return tuple(retained)
+
+
+def retention(
+    home: str | Path | None = None, *, keep: int = RETAINED_GENERATIONS
+) -> RetentionReport:
+    """Report the active corpus and the previous generations kept beside it."""
+    if keep < 0:
+        raise ValueError("keep must not be negative")
+    resolved = home_path(home)
+    report = check(resolved, markers=())
+    database = _database(resolved)
+    return RetentionReport(
+        home=str(resolved),
+        policy=f"keep the active corpus and {keep} previous generation(s)",
+        active_records=report.records,
+        active_bytes=database.stat().st_size if database.is_file() else 0,
+        active_ok=report.ok,
+        retained=_retained_homes(resolved, keep),
+    )
+
+
+def prune(
+    home: str | Path | None = None, *, keep: int = RETAINED_GENERATIONS
+) -> RetentionReport:
+    """Remove archived generations beyond ``keep``. The active home is never touched.
+
+    Refuses while the active corpus fails its check: deleting the fallback while
+    the thing it backs up is broken would remove the only copy that still
+    resolves. A prunable symlink is left alone rather than followed.
+    """
+    import shutil
+
+    measured = retention(home, keep=keep)
+    if not measured.active_ok:
+        return RetentionReport(
+            home=measured.home,
+            policy=measured.policy,
+            active_records=measured.active_records,
+            active_bytes=measured.active_bytes,
+            active_ok=False,
+            retained=measured.retained,
+            reason="the active corpus does not pass its check; nothing was removed",
+        )
+    removed: list[str] = []
+    for path in measured.prunable:
+        target = Path(path)
+        if target.is_symlink() or not target.is_dir():
+            continue
+        if target.resolve() == Path(measured.home).resolve():
+            continue
+        shutil.rmtree(target)
+        removed.append(path)
+    return RetentionReport(
+        home=measured.home,
+        policy=measured.policy,
+        active_records=measured.active_records,
+        active_bytes=measured.active_bytes,
+        active_ok=True,
+        retained=tuple(item for item in measured.retained if item.path not in removed),
+        removed=tuple(removed),
+    )
+
+
 def check(
     home: str | Path | None = None,
     *,
@@ -621,6 +762,21 @@ def _summarise_cost(measured: CorpusCost) -> None:
     print(f"  free    {measured.free_bytes:,} bytes in {measured.free_pages} pages")
 
 
+def _summarise_retention(measured: RetentionReport) -> None:
+    print(f"retention {measured.home}")
+    print(f"  policy   {measured.policy}")
+    state = "" if measured.active_ok else "   (INCOMPLETE)"
+    print(f"  active   {measured.active_records} records, {measured.active_bytes:,} bytes{state}")
+    if not measured.retained:
+        print("  kept     none")
+    for item in measured.retained:
+        print(f"  kept     {item.path}  {item.records} records, {item.file_bytes:,} bytes")
+    if measured.removed:
+        print(f"  removed  {len(measured.removed)} generation(s)")
+    if measured.reason:
+        print(f"  reason   {measured.reason}", file=sys.stderr)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="vera-corpus",
@@ -631,6 +787,8 @@ def main(argv: list[str] | None = None) -> int:
     action.add_argument("--rebuild", action="store_true", help="ingest the declared sources, then check")
     action.add_argument("--cost", action="store_true", help="measure the file: content, history, free pages")
     action.add_argument("--compact", action="store_true", help="vacuum a corpus that passes its check")
+    action.add_argument("--retention", action="store_true", help="list the previous generations kept beside the corpus")
+    action.add_argument("--prune", action="store_true", help="remove previous generations beyond the retention policy")
     parser.add_argument("--home", help=f"corpus directory (default: ${HOME_ENV} or {DEFAULT_HOME})")
     parser.add_argument("--dry-run", action="store_true", help="with --rebuild: list sources, write nothing")
     parser.add_argument("--json", action="store_true", help="print the raw report")
@@ -640,6 +798,7 @@ def main(argv: list[str] | None = None) -> int:
     results: list[SourceResult] = []
     measured: CorpusCost | None = None
     vacuumed: CompactResult | None = None
+    retained: RetentionReport | None = None
     if args.rebuild:
         results, report = rebuild(declared, home=args.home, dry_run=args.dry_run)
     else:
@@ -649,6 +808,10 @@ def main(argv: list[str] | None = None) -> int:
         elif args.compact:
             vacuumed = compact(args.home)
             measured = vacuumed.after or vacuumed.before
+        elif args.prune:
+            retained = prune(args.home)
+        elif args.retention:
+            retained = retention(args.home)
 
     if args.json:
         print(json.dumps(
@@ -656,7 +819,8 @@ def main(argv: list[str] | None = None) -> int:
              "results": [result.as_dict() for result in results],
              "corpus": report.as_dict(),
              "cost": measured.as_dict() if measured else None,
-             "compaction": vacuumed.as_dict() if vacuumed else None},
+             "compaction": vacuumed.as_dict() if vacuumed else None,
+             "retention": retained.as_dict() if retained else None},
             indent=2, sort_keys=True,
         ))
     else:
@@ -670,10 +834,14 @@ def main(argv: list[str] | None = None) -> int:
                       f"(reclaimed {vacuumed.reclaimed_bytes:,})")
             else:
                 print(f"not compacted: {vacuumed.reason}", file=sys.stderr)
+        if retained is not None:
+            _summarise_retention(retained)
 
     if any(result.status in {"missing", "error"} for result in results):
         return 2
     if vacuumed is not None and not vacuumed.applied:
+        return 1
+    if retained is not None and retained.reason:
         return 1
     return 0 if report.ok else 1
 

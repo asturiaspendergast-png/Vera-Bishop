@@ -221,6 +221,63 @@ class CostTest(CorpusHomeTest):
         self.assertEqual(corpus.cost(self.home).records, before.records)
 
 
+class RetentionTest(CorpusHomeTest):
+    """One predecessor is kept by policy, and pruning is explicit."""
+
+    def _corpus(self, path: Path) -> None:
+        from vera_bishop.branches.memory.codex_bridge import CodexBridge
+
+        bridge = CodexBridge(path, scope=corpus.ACADEMY_SCOPE)
+        bridge.service.inscribe_memory(
+            content=f"{path.name} body",
+            source=f"file:{path.name}/lesson.md",
+            scope=corpus.ACADEMY_SCOPE,
+            metadata={},
+        )
+
+    def _two_archives(self) -> tuple[Path, Path]:
+        base = Path(self.tmp.name)
+        newer, older = base / "corpus.prev", base / "corpus.prev.2"
+        self._corpus(newer)
+        self._corpus(older)
+        os.utime(newer, (1_000_000, 1_000_000))
+        os.utime(older, (900_000, 900_000))
+        return newer, older
+
+    def test_retention_separates_the_kept_generation_from_the_prunable_one(self):
+        self._corpus(self.home)
+        newer, older = self._two_archives()
+
+        measured = corpus.retention(self.home)
+        self.assertTrue(measured.active_ok)
+        self.assertEqual(measured.active_records, 1)
+        self.assertEqual(measured.prunable, (str(older),))
+        kept = [item.path for item in measured.retained if item.kept]
+        self.assertEqual(kept, [str(newer)])
+        self.assertEqual([item.records for item in measured.retained], [1, 1])
+
+    def test_prune_removes_only_the_generation_beyond_the_policy(self):
+        self._corpus(self.home)
+        newer, older = self._two_archives()
+
+        measured = corpus.prune(self.home)
+        self.assertEqual(measured.removed, (str(older),))
+        self.assertFalse(older.exists())
+        self.assertTrue(newer.exists())
+        self.assertTrue(self.home.exists())
+        self.assertTrue(corpus.check(self.home, markers=()).ok)
+
+    def test_prune_refuses_while_the_active_corpus_is_broken(self):
+        base = Path(self.tmp.name)
+        archive = base / "corpus.prev"
+        self._corpus(archive)
+
+        measured = corpus.prune(self.home)
+        self.assertIn("does not pass", measured.reason)
+        self.assertEqual(measured.removed, ())
+        self.assertTrue(archive.exists())
+
+
 class GenerationTest(CorpusHomeTest):
     """Two readable generations of one file are an ambiguity, not history."""
 

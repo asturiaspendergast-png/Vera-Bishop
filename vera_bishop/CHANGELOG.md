@@ -3,6 +3,25 @@
 Every entry states what changed, what proves it, and what it supersedes. A
 version that only says "improvements" is not a version.
 
+## 5.2.54 — 2026-10-30 · One predecessor, stated as policy
+
+Rebuilds leave the previous home beside the active one, and nothing said how many
+copies should accumulate. `corpus --retention` now names the policy and measures
+what is kept; `corpus --prune` removes only generations beyond it and never
+touches the active home.
+
+The policy is one generation: enough to recover from a bad rebuild, not enough to
+accumulate copies of a corpus that is disposable by construction. Pruning refuses
+while the active corpus fails its check — deleting the fallback while the thing it
+backs up is broken would remove the only copy that still resolves.
+
+Measured on the live home: 872 active records in 49,750,016 bytes, one kept
+predecessor of 1022 records in 64,458,752 bytes, nothing prunable.
+
+Three tests hold it: the kept and prunable generations are separated by age,
+prune removes only the older one, and prune refuses when the active corpus is
+broken.
+
 ## 5.2.53 — 2026-10-30 · The corpus is rebuilt without its own output
 
 The exclusion policy was a promise until a corpus was built from it. Built into

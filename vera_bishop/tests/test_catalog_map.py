@@ -187,7 +187,7 @@ class CommittedMapTest(unittest.TestCase):
         self.assertEqual(report.coverage, self.map.coverage)
 
     def test_every_lesson_is_accounted_for(self):
-        self.assertEqual(self.map.coverage["lessons"], 360)
+        self.assertEqual(self.map.coverage["lessons"], 368)
         self.assertEqual(len(self.map.rows), len(list(self.syllabus.lessons())))
         self.assertEqual(
             [row.lesson for row in self.map.rows],

@@ -3,6 +3,23 @@
 Every entry states what changed, what proves it, and what it supersedes. A
 version that only says "improvements" is not a version.
 
+## 5.2.53 — 2026-10-30 · The corpus is rebuilt without its own output
+
+The exclusion policy was a promise until a corpus was built from it. Built into
+an empty home, the academy corpus now stores 872 records in
+49,750,016 bytes, against 1022 in 64,458,752 before —
+22.8% smaller — with no superseded records at all, because a fresh ingest has
+nothing to supersede.
+
+The difference is more than the two excluded parents. They held 116 records;
+the other 34 are superseded history, which a fresh ingest does not carry at all —
+the rebuilt corpus has 0 superseded records against 91 before. Every declared
+marker still resolves, and the previous corpus is kept at `.corpus/qaz_codex.prev`
+rather than deleted.
+
+The probe no longer assumes `academy.json` is ingested: it counts chunked parts
+from any source and still shows a stored example with its character offsets.
+
 ## 5.2.52 — 2026-10-30 · A rebuild does not store its own output
 
 A declared source can now name `exclude` paths. Discovery skips them, counts each

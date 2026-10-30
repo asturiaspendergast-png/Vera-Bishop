@@ -134,9 +134,8 @@ def main(argv: list[str] | None = None) -> int:
             record
             for record in records
             if "#part-" in str(record.get("source", ""))
-            and "data/academy.json" in str(record.get("source", ""))
         ]
-        print(f"\nrecords readable: {len(records)}  (academy.json parts: {len(parts)})")
+        print(f"\nrecords readable: {len(records)}  (chunked parts: {len(parts)})")
         if parts:
             source = str(parts[0]["source"])
             meta = parts[0].get("metadata", {})

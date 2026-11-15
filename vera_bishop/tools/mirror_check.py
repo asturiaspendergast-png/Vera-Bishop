@@ -7,10 +7,14 @@ that stops drift is running the copy again, which is a memory, and memory fails.
     python -m vera_bishop.tools.mirror_check          # check: read-only, exit 1 on drift
     python -m vera_bishop.tools.mirror_check --apply  # mirror this package, then re-check
 
-Both modes compare every file by SHA-256 and ignore only ``__pycache__`` and
-``*.pyc``. Exit status is 0 when the trees match, 1 when they differ (every
-differing, missing and extra path is printed), and 2 when there is no mirror to
-compare against or the destination is not safe to write.
+Both modes compare tracked source files by SHA-256. They ignore ``__pycache__``,
+``*.pyc`` and the Godot editor's generated ``.godot`` directory at its one real
+path. Exit status is 0 when the trees match, 1 when they differ (every differing,
+missing and extra path is printed), and 2 when there is no mirror to compare
+against or the destination is not safe to write. Stage a new source file before
+syncing it; ``--apply`` copies tracked source, not local work-in-progress. Review
+drift before using ``--apply``; it is a copy operation, not a substitute for
+reviewing source changes.
 
 This lives inside the package rather than in ``scripts/`` on purpose: the package
 is what gets mirrored, so both repositories carry the checker and the split
@@ -24,7 +28,9 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import shutil
+import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -35,13 +41,23 @@ PACKAGE_ROOT = Path(__file__).resolve().parents[1]
 MIRROR_ROOT = PACKAGE_ROOT.parent / "split_repos" / "vera-bishop"
 MIRROR_PACKAGE = MIRROR_ROOT / "vera_bishop"
 
-#: Only compiled artefacts are ignored. A check that hides paths is not a check.
-IGNORED_DIRECTORIES = frozenset({"__pycache__"})
+#: Generated state is not source. This is path-specific on purpose: a directory
+#: named ``.godot`` elsewhere could be real source and must not disappear.
+GODOT_STATE_DIRECTORY = Path("limbs/godot_project/.godot")
+IGNORED_DIRECTORY_NAMES = frozenset({"__pycache__"})
 IGNORED_SUFFIXES = frozenset({".pyc"})
 
 
 class MirrorError(RuntimeError):
     """The mirror cannot be checked or written safely."""
+
+
+def _is_ignored(relative: Path) -> bool:
+    if any(part in IGNORED_DIRECTORY_NAMES for part in relative.parts):
+        return True
+    if relative.suffix in IGNORED_SUFFIXES:
+        return True
+    return relative == GODOT_STATE_DIRECTORY or GODOT_STATE_DIRECTORY in relative.parents
 
 
 def _digest(path: Path) -> str:
@@ -59,11 +75,54 @@ def files_under(root: Path) -> dict[str, str]:
         if not path.is_file():
             continue
         relative = path.relative_to(root)
-        if any(part in IGNORED_DIRECTORIES for part in relative.parts):
-            continue
-        if path.suffix in IGNORED_SUFFIXES:
+        if _is_ignored(relative):
             continue
         files[relative.as_posix()] = _digest(path)
+    return files
+
+
+def tracked_files_under(root: Path) -> dict[str, str] | None:
+    """Tracked source under ``root``; ``None`` when it is not a Git checkout.
+
+    The source side uses the index so untracked work-in-progress is never copied
+    into the split repository. The mirror side still walks the filesystem, so an
+    extra untracked file there is reported and removed by ``apply``.
+    """
+    root = Path(root)
+    try:
+        probe = subprocess.run(
+            ["git", "-C", str(root), "rev-parse", "--is-inside-work-tree"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+    except OSError:
+        return None
+    if probe.returncode != 0 or probe.stdout.strip() != "true":
+        return None
+
+    try:
+        listed = subprocess.run(
+            ["git", "-C", str(root), "ls-files", "-z", "--", "."],
+            capture_output=True,
+            check=False,
+        )
+    except OSError as exc:
+        raise MirrorError(f"cannot list tracked files under {root}: {exc}") from exc
+    if listed.returncode != 0:
+        raise MirrorError(f"cannot list tracked files under {root}")
+
+    files: dict[str, str] = {}
+    for raw in listed.stdout.split(b"\0"):
+        name = os.fsdecode(raw)
+        if not name:
+            continue
+        relative = Path(name)
+        if _is_ignored(relative):
+            continue
+        path = root / relative
+        if path.is_file():
+            files[relative.as_posix()] = _digest(path)
     return files
 
 
@@ -104,6 +163,27 @@ class MirrorReport:
         }
 
 
+def _compare_maps(
+    source: Path,
+    mirror: Path,
+    source_files: dict[str, str],
+    mirror_files: dict[str, str],
+) -> MirrorReport:
+    differing = tuple(sorted(
+        path for path in source_files.keys() & mirror_files.keys()
+        if source_files[path] != mirror_files[path]
+    ))
+    missing = tuple(sorted(source_files.keys() - mirror_files.keys()))
+    extra = tuple(sorted(mirror_files.keys() - source_files.keys()))
+    return MirrorReport(
+        str(source), str(mirror), available=True,
+        compared=len(source_files),
+        differing=differing,
+        missing=missing,
+        extra=extra,
+    )
+
+
 def compare(source: Path, mirror: Path) -> MirrorReport:
     """Compare two package trees by content. Never writes anything."""
     source = Path(source)
@@ -114,28 +194,32 @@ def compare(source: Path, mirror: Path) -> MirrorReport:
     if not source.is_dir():
         return MirrorReport(str(source), str(mirror), available=False,
                             reason=f"no package at {source}")
-    source_files = files_under(source)
-    mirror_files = files_under(mirror)
-    differing = tuple(sorted(
-        path for path in source_files.keys() & mirror_files.keys()
-        if source_files[path] != mirror_files[path]
-    ))
-    missing = tuple(sorted(source_files.keys() - mirror_files.keys()))
-    extra = tuple(sorted(mirror_files.keys() - source_files.keys()))
-    return MirrorReport(
-        str(source), str(mirror), available=True,
-        compared=len(source_files),
-        differing=differing, missing=missing, extra=extra,
-    )
+    return _compare_maps(source, mirror, files_under(source), files_under(mirror))
+
+
+def _tracked_source() -> dict[str, str]:
+    tracked = tracked_files_under(PACKAGE_ROOT)
+    return files_under(PACKAGE_ROOT) if tracked is None else tracked
 
 
 def check(mirror: Path | None = None) -> MirrorReport:
-    """Compare this package with the split repository's copy of it."""
-    return compare(PACKAGE_ROOT, Path(mirror) if mirror is not None else MIRROR_PACKAGE)
+    """Compare this package's tracked source with the split repository's copy."""
+    target = Path(mirror) if mirror is not None else MIRROR_PACKAGE
+    if not target.is_dir():
+        return MirrorReport(str(PACKAGE_ROOT), str(target), available=False,
+                            reason=f"no mirror checkout at {target}")
+    if not PACKAGE_ROOT.is_dir():
+        return MirrorReport(str(PACKAGE_ROOT), str(target), available=False,
+                            reason=f"no package at {PACKAGE_ROOT}")
+    try:
+        source_files = _tracked_source()
+    except MirrorError as exc:
+        return MirrorReport(str(PACKAGE_ROOT), str(target), available=False, reason=str(exc))
+    return _compare_maps(PACKAGE_ROOT, target, source_files, files_under(target))
 
 
 def apply(mirror: Path | None = None) -> tuple[MirrorReport, MirrorReport]:
-    """Copy this package over the mirror, delete extras, then re-check.
+    """Copy this package's tracked source over the mirror, then re-check.
 
     Returns ``(before, after)``. Refuses to write unless the mirror's parent is a
     Git checkout, so a mistyped path cannot become an accidental copy target.
@@ -148,7 +232,8 @@ def apply(mirror: Path | None = None) -> tuple[MirrorReport, MirrorReport]:
         raise MirrorError(
             f"refusing to write {target}: {target.parent} is not a Git checkout"
         )
-    for path in files_under(PACKAGE_ROOT):
+    source_files = _tracked_source()
+    for path in source_files:
         destination = target / path
         destination.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(PACKAGE_ROOT / path, destination)
@@ -161,7 +246,7 @@ def apply(mirror: Path | None = None) -> tuple[MirrorReport, MirrorReport]:
         key=lambda item: len(item.parts),
         reverse=True,
     ):
-        if directory.name in IGNORED_DIRECTORIES:
+        if directory.name in IGNORED_DIRECTORY_NAMES:
             continue
         if not any(directory.iterdir()):
             directory.rmdir()
@@ -216,8 +301,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"         vs   {report.mirror}", file=sys.stderr)
         for row in report.rows():
             print(row, file=sys.stderr)
-        print("run `python -m vera_bishop.tools.mirror_check --apply` to restore it",
-              file=sys.stderr)
+        print("review the source differences and sync them deliberately; "
+              "do not use --apply blindly", file=sys.stderr)
 
     if not report.available:
         return 2

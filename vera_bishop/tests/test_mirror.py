@@ -33,7 +33,8 @@ class SplitMirrorTest(unittest.TestCase):
             report.clean,
             "the split repository copy has drifted:\n"
             + "\n".join(report.rows())
-            + "\nrun: python -m vera_bishop.tools.mirror_check --apply",
+            + "\nreview the source differences and sync them deliberately; "
+            "do not use --apply blindly",
         )
 
     def test_the_check_compares_the_whole_package_not_a_sample(self):
@@ -41,8 +42,11 @@ class SplitMirrorTest(unittest.TestCase):
         if not report.available:
             self.skipTest(report.reason)
         # A check that compares nothing reports clean for the wrong reason.
+        tracked = mirror_check.tracked_files_under(mirror_check.PACKAGE_ROOT)
+        if tracked is None:
+            self.skipTest("the source package is not a Git checkout")
         self.assertGreater(report.compared, 100)
-        self.assertEqual(report.compared, len(mirror_check.files_under(mirror_check.PACKAGE_ROOT)))
+        self.assertEqual(report.compared, len(tracked))
 
 
 class MirrorComparisonTest(unittest.TestCase):
@@ -78,7 +82,50 @@ class MirrorComparisonTest(unittest.TestCase):
         _write(self.mirror, "package/stale.pyc", "binary-ish\n")
         report = self._compare()
         self.assertEqual(report.extra, ("stale.py",),
-                         "only .pyc and __pycache__ are ignored, nothing else")
+                         "compiled artefacts are ignored without hiding source")
+
+    def test_generated_godot_state_does_not_hide_real_source_drift(self):
+        _write(
+            self.source,
+            "package/limbs/godot_project/main.gd",
+            "new body\n",
+        )
+        _write(
+            self.mirror,
+            "package/limbs/godot_project/main.gd",
+            "old body\n",
+        )
+        _write(
+            self.mirror,
+            "package/limbs/godot_project/.godot/uid_cache.bin",
+            "generated uid cache\n",
+        )
+        report = self._compare()
+        self.assertEqual(
+            report.differing,
+            ("edit.py", "limbs/godot_project/main.gd"),
+        )
+        self.assertEqual(report.extra, ("stale.py",))
+
+    def test_generated_godot_state_does_not_count_as_drift(self):
+        _write(
+            self.mirror,
+            "package/limbs/godot_project/.godot/editor/filesystem_cache8",
+            "generated editor cache\n",
+        )
+        _write(
+            self.mirror,
+            "package/limbs/godot_project/.godot/uid_cache.bin",
+            "generated uid cache\n",
+        )
+        report = self._compare()
+        self.assertEqual(report.extra, ("stale.py",),
+                         "the generated .godot tree must not count as source drift")
+
+    def test_a_dot_godot_directory_outside_the_godot_project_is_source(self):
+        _write(self.mirror, "package/other/.godot/notes.txt", "not generated here\n")
+        report = self._compare()
+        self.assertIn("other/.godot/notes.txt", report.extra)
 
     def test_a_missing_mirror_is_unavailable_not_clean(self):
         report = mirror_check.compare(self.source / "package", Path(self.tmp.name) / "absent")

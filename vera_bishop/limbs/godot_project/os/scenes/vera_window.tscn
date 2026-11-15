@@ -1,0 +1,30 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://os/scripts/vera_window.gd" id="1_window"]
+[ext_resource type="Script" path="res://os/scripts/window_frame.gd" id="2_frame"]
+
+[node name="VeraWindow" type="Control"]
+custom_minimum_size = Vector2(480, 280)
+layout_mode = 3
+offset_right = 960.0
+offset_bottom = 600.0
+script = ExtResource("1_window")
+
+[node name="WindowFrame" type="Panel" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("2_frame")
+
+[node name="VeraBody" type="Control" parent="."]
+clip_contents = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = 36.0
+grow_horizontal = 2
+grow_vertical = 2

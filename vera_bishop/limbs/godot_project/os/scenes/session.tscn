@@ -1,0 +1,65 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://os/scripts/session_shell.gd" id="1_shell"]
+[ext_resource type="PackedScene" path="res://os/scenes/avatar_stage.tscn" id="2_stage"]
+[ext_resource type="PackedScene" path="res://os/scenes/boot.tscn" id="3_boot"]
+[ext_resource type="PackedScene" path="res://os/scenes/login.tscn" id="4_login"]
+[ext_resource type="PackedScene" path="res://os/scenes/desktop.tscn" id="5_desktop"]
+[ext_resource type="Script" path="res://os/scripts/session_client.gd" id="6_client"]
+
+[node name="Session" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_shell")
+
+[node name="AvatarStage" parent="." instance=ExtResource("2_stage")]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Scrim" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.015, 0.015, 0.02, 0.34)
+
+[node name="BootLayer" parent="." instance=ExtResource("3_boot")]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="LoginLayer" parent="." instance=ExtResource("4_login")]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="DesktopLayer" parent="." instance=ExtResource("5_desktop")]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="SessionClient" type="Node" parent="."]
+script = ExtResource("6_client")
+autostart = false

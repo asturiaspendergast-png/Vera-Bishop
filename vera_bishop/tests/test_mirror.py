@@ -10,6 +10,8 @@ comparison logic is still exercised by the temporary-tree tests below.
 """
 from __future__ import annotations
 
+import shutil
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -22,6 +24,19 @@ def _write(root: Path, relative: str, text: str) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text, encoding="utf-8")
     return path
+
+
+def _git_init(root: Path) -> None:
+    root.mkdir(parents=True, exist_ok=True)
+    subprocess.run(["git", "init", "-q", str(root)], check=True, capture_output=True)
+
+
+def _stage(repository: Path, relative: str) -> None:
+    subprocess.run(
+        ["git", "-C", str(repository), "add", "--", relative],
+        check=True,
+        capture_output=True,
+    )
 
 
 class SplitMirrorTest(unittest.TestCase):
@@ -47,6 +62,52 @@ class SplitMirrorTest(unittest.TestCase):
             self.skipTest("the source package is not a Git checkout")
         self.assertGreater(report.compared, 100)
         self.assertEqual(report.compared, len(tracked))
+
+
+@unittest.skipUnless(shutil.which("git"), "git is required to build the temporary repository")
+class GitTrackedSourceTest(unittest.TestCase):
+    """``--apply`` mirrors the Git index, never local work-in-progress."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        base = Path(self.tmp.name)
+        self.source_repo = base / "source"
+        self.mirror_repo = base / "mirror"
+        self.source = self.source_repo / "vera_bishop"
+        self.mirror = self.mirror_repo / "vera_bishop"
+        _git_init(self.source_repo)
+        _git_init(self.mirror_repo)
+
+        _write(self.source, "tracked.py", "tracked source\n")
+        _stage(self.source_repo, "vera_bishop/tracked.py")
+        _write(self.source, "untracked.py", "local work in progress\n")
+
+        _write(self.mirror, "tracked.py", "tracked source\n")
+        _write(self.mirror, "mirror_only.py", "not in the source index\n")
+
+    def test_apply_mirrors_only_tracked_source_and_removes_mirror_extras(self):
+        before, after = mirror_check.apply(mirror=self.mirror, source=self.source)
+
+        self.assertTrue(before.available)
+        self.assertEqual(before.compared, 1, "the untracked source file is not compared")
+        self.assertEqual(before.differing, ())
+        self.assertEqual(before.missing, ())
+        self.assertEqual(before.extra, ("mirror_only.py",))
+        self.assertIn("mirror_only.py", "\n".join(before.rows()))
+
+        self.assertTrue((self.source / "untracked.py").is_file())
+        self.assertFalse(
+            (self.mirror / "untracked.py").exists(),
+            "an untracked source file must not be copied",
+        )
+        self.assertFalse(
+            (self.mirror / "mirror_only.py").exists(),
+            "a mirror-only file must be removed by --apply",
+        )
+        self.assertTrue((self.mirror / "tracked.py").is_file())
+        self.assertTrue(after.clean, after.rows())
+        self.assertEqual(after.compared, 1)
 
 
 class MirrorComparisonTest(unittest.TestCase):

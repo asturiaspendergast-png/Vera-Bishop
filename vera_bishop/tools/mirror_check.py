@@ -197,46 +197,55 @@ def compare(source: Path, mirror: Path) -> MirrorReport:
     return _compare_maps(source, mirror, files_under(source), files_under(mirror))
 
 
-def _tracked_source() -> dict[str, str]:
-    tracked = tracked_files_under(PACKAGE_ROOT)
-    return files_under(PACKAGE_ROOT) if tracked is None else tracked
+def _tracked_source(root: Path = PACKAGE_ROOT) -> dict[str, str]:
+    tracked = tracked_files_under(root)
+    return files_under(root) if tracked is None else tracked
 
 
-def check(mirror: Path | None = None) -> MirrorReport:
-    """Compare this package's tracked source with the split repository's copy."""
+def check(mirror: Path | None = None, *, source: Path | None = None) -> MirrorReport:
+    """Compare tracked source with the split repository's copy.
+
+    ``source`` overrides the package being read; the default is this package. It
+    exists so a temporary checkout can be checked without changing the module's
+    paths, and is what the tracked-source regression test uses.
+    """
     target = Path(mirror) if mirror is not None else MIRROR_PACKAGE
+    package = Path(source) if source is not None else PACKAGE_ROOT
     if not target.is_dir():
-        return MirrorReport(str(PACKAGE_ROOT), str(target), available=False,
+        return MirrorReport(str(package), str(target), available=False,
                             reason=f"no mirror checkout at {target}")
-    if not PACKAGE_ROOT.is_dir():
-        return MirrorReport(str(PACKAGE_ROOT), str(target), available=False,
-                            reason=f"no package at {PACKAGE_ROOT}")
+    if not package.is_dir():
+        return MirrorReport(str(package), str(target), available=False,
+                            reason=f"no package at {package}")
     try:
-        source_files = _tracked_source()
+        source_files = _tracked_source(package)
     except MirrorError as exc:
-        return MirrorReport(str(PACKAGE_ROOT), str(target), available=False, reason=str(exc))
-    return _compare_maps(PACKAGE_ROOT, target, source_files, files_under(target))
+        return MirrorReport(str(package), str(target), available=False, reason=str(exc))
+    return _compare_maps(package, target, source_files, files_under(target))
 
 
-def apply(mirror: Path | None = None) -> tuple[MirrorReport, MirrorReport]:
-    """Copy this package's tracked source over the mirror, then re-check.
+def apply(mirror: Path | None = None, *, source: Path | None = None
+          ) -> tuple[MirrorReport, MirrorReport]:
+    """Copy tracked source over the mirror, then re-check.
 
     Returns ``(before, after)``. Refuses to write unless the mirror's parent is a
     Git checkout, so a mistyped path cannot become an accidental copy target.
+    ``source`` overrides the package being copied; the default is this package.
     """
     target = Path(mirror) if mirror is not None else MIRROR_PACKAGE
-    before = check(target)
+    package = Path(source) if source is not None else PACKAGE_ROOT
+    before = check(target, source=package)
     if not before.available:
         return before, before
     if not (target.parent / ".git").exists():
         raise MirrorError(
             f"refusing to write {target}: {target.parent} is not a Git checkout"
         )
-    source_files = _tracked_source()
+    source_files = _tracked_source(package)
     for path in source_files:
         destination = target / path
         destination.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(PACKAGE_ROOT / path, destination)
+        shutil.copy2(package / path, destination)
     for path in before.extra:
         stale = target / path
         if stale.is_file():
@@ -250,7 +259,7 @@ def apply(mirror: Path | None = None) -> tuple[MirrorReport, MirrorReport]:
             continue
         if not any(directory.iterdir()):
             directory.rmdir()
-    return before, check(target)
+    return before, check(target, source=package)
 
 
 def main(argv: list[str] | None = None) -> int:

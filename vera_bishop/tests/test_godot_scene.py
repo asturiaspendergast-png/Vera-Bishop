@@ -26,6 +26,7 @@ BRIDGE = PROJECT / "vera_bridge.gd"
 AVATAR = PROJECT / "vera_avatar.gd"
 PROJECT_FILE = PROJECT / "project.godot"
 MODEL = PROJECT / "assets" / "characters" / "vera_sorceress.glb"
+VERA_WINDOW = PROJECT / "os" / "scenes" / "vera_window.tscn"
 
 #: Every op that can reach the bridge. The first seven are her actions; ``hurt``
 #: is the world telling the renderer that something happened to her body.
@@ -95,7 +96,9 @@ class TestScene(unittest.TestCase):
         cls.bridge_script = BRIDGE.read_text()
 
     def test_project_opens_the_scene(self):
-        self.assertIn('run/main_scene="res://main.tscn"', PROJECT_FILE.read_text())
+        text = PROJECT_FILE.read_text()
+        self.assertIn('run/main_scene="res://os/scenes/session.tscn"', text)
+        self.assertTrue((PROJECT / "main.tscn").is_file())
 
     def test_avatar_is_a_character_body(self):
         avatar = self.nodes.get("Avatar")
@@ -108,6 +111,8 @@ class TestScene(unittest.TestCase):
         self.assertIsNotNone(match, "avatar does not declare a model path")
         self.assertTrue((PROJECT / match.group(1)).is_file(), f"missing {match.group(1)}")
         self.assertEqual((PROJECT / match.group(1)), MODEL)
+        # The GLB is Z-up; without this correction the rig lies on the floor.
+        self.assertIn("model.rotation_degrees = Vector3(-90, 0, 0)", self.avatar_script)
 
     def test_no_animation_clips_remain(self):
         self.assertNotIn("AnimationTree", self.text)
@@ -175,6 +180,33 @@ class TestScene(unittest.TestCase):
         for header, _ in blocks(self.text, "ext_resource"):
             path = re.search(r'path="res://([^"]+)"', header).group(1)
             self.assertTrue((PROJECT / path).is_file(), f"missing {path}")
+
+    def test_the_opt_in_vera_panel_is_a_real_window(self):
+        self.assertTrue(VERA_WINDOW.is_file(), "no Vera panel window scene")
+        scene = VERA_WINDOW.read_text(encoding="utf-8")
+        self.assertIn('path="res://os/scripts/vera_window.gd"', scene)
+        self.assertIn('path="res://os/scripts/window_frame.gd"', scene)
+        self.assertNotIn("main.tscn", scene, "the panel must not duplicate the body")
+        desktop = (PROJECT / "os" / "scripts" / "desktop.gd").read_text(encoding="utf-8")
+        self.assertIn('load("res://os/scenes/vera_window.tscn")', desktop)
+        self.assertIn('and app != "vera"', desktop)
+        self.assertIn('OS.get_environment("STITCHREAPEROS_VERA")', desktop)
+        shell = (PROJECT / "os" / "scripts" / "session_shell.gd").read_text(encoding="utf-8")
+        for intent in ("vera.status", "vera.ask", "vera.disable"):
+            self.assertIn(f'client.send_intent("{intent}"', shell)
+        self.assertIn("dock.vera_pressed", desktop)
+        client = (PROJECT / "os" / "scripts" / "session_client.gd").read_text(encoding="utf-8")
+        for kind in ("vera.status", "vera.answer", "vera.disabled"):
+            self.assertIn(f'kind == "{kind}"', client)
+
+    def test_the_3d_feed_is_separate_and_opt_in(self):
+        stage = (PROJECT / "os" / "scripts" / "avatar_stage.gd").read_text(encoding="utf-8")
+        self.assertIn('OS.get_environment("STITCHREAPEROS_VERA_3D")', stage)
+        self.assertIn('OS.get_environment("STITCHREAPEROS_VERA_BRIDGE_PORT")', stage)
+        self.assertIn('bridge.set("auto_connect", true)', stage)
+        self.assertIn('bridge.set("auto_connect", false)', stage)
+        self.assertTrue((PROJECT / "os" / "tests" / "smoke_vera3d.gd").is_file(),
+                        "no 3D bridge smoke")
 
 
 if __name__ == "__main__":  # pragma: no cover

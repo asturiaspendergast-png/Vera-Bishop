@@ -64,6 +64,11 @@ def _academy_document() -> dict:
     }
 
 
+# The persona is a separate checkout, so its absence is a supported state.
+PERSONA_AVAILABLE = qaz_limb._persona_home() is not None
+
+
+@unittest.skipUnless(PERSONA_AVAILABLE, "the qaz-persona checkout is not present")
 @unittest.skipIf(Shell is None, "StitchReaperOS is not installed")
 class TestQazBuiltin(unittest.TestCase):
     def setUp(self):

@@ -72,6 +72,10 @@ func _load_model() -> void:
 		return
 	add_child(instance)
 	model = instance
+	# The GLB is authored Z-up (trimesh metadata: "z-up; model facing -Y"),
+	# while glTF and Godot are Y-up. Without this correction the whole rig
+	# renders lying on the floor, even though its bones are intact.
+	model.rotation_degrees = Vector3(-90, 0, 0)
 	skeleton = _find_skeleton(instance)
 	if skeleton == null:
 		_build_fallback("model has no Skeleton3D")
@@ -137,7 +141,7 @@ func set_facing(degrees: float) -> void:
 
 func _yaw_for(degrees: float) -> float:
 	# Her map is 2-D with y as depth; the model's face points down +z after the
-	# importer's Z-up correction, so a map bearing becomes atan2(x, z).
+	# explicit Z-up correction above, so a map bearing becomes atan2(x, z).
 	var radians := deg_to_rad(degrees)
 	return atan2(cos(radians), sin(radians))
 

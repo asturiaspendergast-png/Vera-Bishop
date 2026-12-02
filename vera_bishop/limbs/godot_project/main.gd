@@ -11,6 +11,11 @@ const SPAWN := Vector3(1.0, 0.05, 1.0)
 const CAMERA_OFFSET := Vector3(2.6, 2.3, 3.2)
 const LOOK_HEIGHT := Vector3(0.0, 1.25, 0.0)
 
+## Presentation offset for hosts that place UI beside the body. The canonical
+## main scene leaves it at zero; the session shell frames Vera to the right of
+## the profile card.
+@export var framing_offset: Vector3 = Vector3.ZERO
+
 var avatar: CharacterBody3D
 var camera: Camera3D
 
@@ -32,7 +37,7 @@ func _place_camera() -> void:
 	if avatar == null or camera == null:
 		return
 	camera.position = avatar.position + CAMERA_OFFSET
-	camera.look_at(avatar.position + LOOK_HEIGHT)
+	camera.look_at(avatar.position + LOOK_HEIGHT + framing_offset)
 
 
 func _process(_delta: float) -> void:

@@ -3,6 +3,8 @@ extends Control
 ## parser lives in Python; this script only paints the runs it receives.
 
 signal input(bytes: PackedByteArray)
+signal focused
+signal grid_resized(rows: int, cols: int)
 
 const FONT_SIZE := 16
 const FONT_NAMES := [
@@ -34,6 +36,36 @@ func _ready() -> void:
 	_reset_rows()
 	queue_redraw()
 	grab_focus()
+	refresh_grid.call_deferred()
+
+
+func refresh_grid() -> void:
+	if _font == null or size.x < 80.0 or size.y < 40.0:
+		return
+	var rows := maxi(1, int(floor(size.y / _cell_h)))
+	var cols := maxi(1, int(floor(size.x / _cell_w)))
+	if rows == _rows and cols == _cols:
+		return
+	_rows = rows
+	_cols = cols
+	_reset_rows()
+	queue_redraw()
+	grid_resized.emit(rows, cols)
+
+
+func grid_size() -> Vector2i:
+	return Vector2i(_cols, _rows)
+
+
+func screen_text() -> String:
+	var lines: Array[String] = []
+	for row in _runs:
+		var line := ""
+		for run in row:
+			if typeof(run) == TYPE_ARRAY and run.size() > 0:
+				line += str(run[0])
+		lines.append(line)
+	return "\n".join(lines)
 
 
 func apply_frame(frame: Dictionary) -> void:
@@ -143,6 +175,13 @@ func paste_bytes(text: String) -> PackedByteArray:
 
 
 func _gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton:
+		var mouse := event as InputEventMouseButton
+		if mouse.button_index == MOUSE_BUTTON_LEFT and mouse.pressed:
+			grab_focus()
+			focused.emit()
+			accept_event()
+		return
 	if not (event is InputEventKey):
 		return
 	var key := event as InputEventKey
@@ -158,6 +197,11 @@ func _gui_input(event: InputEvent) -> void:
 	if not data.is_empty():
 		input.emit(data)
 		accept_event()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_RESIZED:
+		refresh_grid()
 
 
 func _reset_rows() -> void:

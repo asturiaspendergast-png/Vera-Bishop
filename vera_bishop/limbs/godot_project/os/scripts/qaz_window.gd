@@ -27,8 +27,7 @@ func _ready() -> void:
 
 
 func set_window_title(title: String) -> void:
-	if frame.has_method("set_title"):
-		frame.set_title(title)
+	frame.set_title(title)
 
 
 func apply_scope(scope: Dictionary) -> void:

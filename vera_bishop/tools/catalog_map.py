@@ -3,7 +3,7 @@
 The syllabus cites each lesson's *own* pack, because that is the file the Codex
 stores. That makes the citation true and useless: it says "this lesson exists",
 not "here is the recovered material this lesson is about". This tool closes that
-gap with a deterministic map from the 360 syllabus lessons to records in the
+gap with a deterministic map from the 374 syllabus lessons to records in the
 ``qaz-academy`` scope of the corpus.
 
 How a lesson is matched, in order, with no network, no model and no randomness:

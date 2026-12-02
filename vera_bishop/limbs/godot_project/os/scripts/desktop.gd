@@ -1,6 +1,6 @@
 extends Control
-## The desktop is a view of the Python window list. It creates one terminal
-## window per state entry and removes windows the server has closed.
+## The desktop is a view of the Python window list. It creates one window per
+## state entry and removes windows the server has closed.
 
 signal terminal_requested
 signal qaz_requested
@@ -17,6 +17,8 @@ signal vera_disable_requested(window: String)
 signal close_requested(window: String)
 signal input_received(window: String, data: PackedByteArray)
 signal move_received(window: String, x: int, y: int)
+signal resize_received(window: String, x: int, y: int, w: int, h: int)
+signal terminal_grid_resized(window: String, rows: int, cols: int)
 signal logout_requested
 
 @onready var dock = $Dock
@@ -24,6 +26,7 @@ signal logout_requested
 
 var _windows: Dictionary = {}
 var _vera_available := false
+var _active_window := ""
 
 
 func _ready() -> void:
@@ -49,57 +52,25 @@ func apply_state(state: Dictionary) -> void:
 		if typeof(entry) != TYPE_DICTIONARY:
 			continue
 		var app := str(entry.get("app", ""))
-		if app != "terminal" and app != "qaz" and app != "vera":
-			continue
 		var window_id := str(entry.get("id", ""))
 		if window_id.is_empty():
+			continue
+		if app != "terminal" and app != "qaz" and app != "vera":
 			continue
 		live[window_id] = true
 		var node = _windows.get(window_id)
 		if node == null:
-			if app == "terminal":
-				node = load("res://os/scenes/terminal_window.tscn").instantiate()
-				node.window_id = window_id
-				node.closed.connect(_on_closed)
-				node.input_sent.connect(_on_input)
-				node.moved.connect(_on_moved)
-			elif app == "qaz":
-				node = load("res://os/scenes/qaz_window.tscn").instantiate()
-				node.window_id = window_id
-				node.closed.connect(_on_closed)
-				node.moved.connect(_on_moved)
-				node.scope_requested.connect(_on_qaz_scope_requested)
-				node.state_requested.connect(_on_qaz_state_requested)
-				node.hint_requested.connect(_on_qaz_hint_requested)
-				node.complete_requested.connect(_on_qaz_complete_requested)
-				node.mastery_requested.connect(_on_qaz_mastery_requested)
-			else:
-				node = load("res://os/scenes/vera_window.tscn").instantiate()
-				node.window_id = window_id
-				node.closed.connect(_on_closed)
-				node.moved.connect(_on_moved)
-				node.status_requested.connect(_on_vera_status_requested)
-				node.ask_requested.connect(_on_vera_ask_requested)
-				node.disable_requested.connect(_on_vera_disable_requested)
-			node.position = Vector2(
-				float(entry.get("x", 244)),
-				float(entry.get("y", 92))
-			)
-			node.size = Vector2(
-				float(entry.get("w", 960)),
-				float(entry.get("h", 600))
-			)
-			layer.add_child(node)
+			node = _create_window(app, window_id)
 			_windows[window_id] = node
-		else:
-			node.position = Vector2(
-				float(entry.get("x", 244)),
-				float(entry.get("y", 92))
-			)
-			node.size = Vector2(
-				float(entry.get("w", 960)),
-				float(entry.get("h", 600))
-			)
+			layer.add_child(node)
+		node.position = Vector2(
+			float(entry.get("x", 244)),
+			float(entry.get("y", 92))
+		)
+		node.size = Vector2(
+			float(entry.get("w", 960)),
+			float(entry.get("h", 600))
+		)
 		if app == "terminal":
 			node.set_window_title("StitchRIP")
 		elif app == "qaz":
@@ -115,18 +86,50 @@ func apply_state(state: Dictionary) -> void:
 			node.apply_summary(state.get("vera", {}))
 			if not node.has_status():
 				vera_status_requested.emit(window_id)
+	for window_id in _windows.keys():
+		if not live.has(window_id):
+			_windows[window_id].queue_free()
+			_windows.erase(window_id)
 	if state.has("vera"):
 		_vera_available = true
 		dock.set_vera_available(true)
-	var stale: Array[String] = []
-	for window_id in _windows.keys():
-		if not live.has(window_id):
-			stale.append(str(window_id))
-	for window_id in stale:
-		var node = _windows[window_id]
-		node.queue_free()
-		_windows.erase(window_id)
 	dock.set_running(not _windows.is_empty())
+	_refresh_active()
+
+
+func _create_window(app: String, window_id: String) -> Node:
+	var node
+	if app == "terminal":
+		node = load("res://os/scenes/terminal_window.tscn").instantiate()
+		node.window_id = window_id
+		node.closed.connect(_on_closed)
+		node.input_sent.connect(_on_input)
+		node.moved.connect(_on_moved)
+		var view = node.get_node("TerminalView")
+		view.focused.connect(_on_focused.bind(window_id))
+		node.grid_resized.connect(_on_terminal_grid_resized)
+	elif app == "qaz":
+		node = load("res://os/scenes/qaz_window.tscn").instantiate()
+		node.window_id = window_id
+		node.closed.connect(_on_closed)
+		node.moved.connect(_on_moved)
+		node.scope_requested.connect(_on_qaz_scope_requested)
+		node.state_requested.connect(_on_qaz_state_requested)
+		node.hint_requested.connect(_on_qaz_hint_requested)
+		node.complete_requested.connect(_on_qaz_complete_requested)
+		node.mastery_requested.connect(_on_qaz_mastery_requested)
+	else:
+		node = load("res://os/scenes/vera_window.tscn").instantiate()
+		node.window_id = window_id
+		node.closed.connect(_on_closed)
+		node.moved.connect(_on_moved)
+		node.status_requested.connect(_on_vera_status_requested)
+		node.ask_requested.connect(_on_vera_ask_requested)
+		node.disable_requested.connect(_on_vera_disable_requested)
+	var frame = node.get_node("WindowFrame")
+	frame.focused.connect(_on_focused.bind(window_id))
+	frame.geometry_changed.connect(_on_geometry_changed.bind(window_id))
+	return node
 
 
 func apply_qaz_scope(message: Dictionary) -> void:
@@ -173,6 +176,7 @@ func apply_vera_disabled(message: Dictionary) -> void:
 	_vera_available = false
 	dock.set_vera_available(false)
 	dock.set_running(not _windows.is_empty())
+	_refresh_active()
 
 
 func show_vera_error(message: String) -> void:
@@ -198,10 +202,15 @@ func vera_available() -> bool:
 	return _vera_available
 
 
+func active_window() -> String:
+	return _active_window
+
+
 func reset() -> void:
 	for window_id in _windows.keys():
 		_windows[window_id].queue_free()
 	_windows.clear()
+	_active_window = ""
 	dock.set_running(false)
 
 
@@ -258,6 +267,29 @@ func _on_input(window: String, data: PackedByteArray) -> void:
 
 func _on_moved(window: String, x: int, y: int) -> void:
 	move_received.emit(window, x, y)
+
+
+func _on_geometry_changed(x: int, y: int, w: int, h: int, window: String) -> void:
+	resize_received.emit(window, x, y, w, h)
+
+
+func _on_terminal_grid_resized(window: String, rows: int, cols: int) -> void:
+	terminal_grid_resized.emit(window, rows, cols)
+
+
+func _on_focused(window: String) -> void:
+	var node = _windows.get(window)
+	if node == null:
+		return
+	layer.move_child(node, layer.get_child_count() - 1)
+	_active_window = window
+
+
+func _refresh_active() -> void:
+	if _windows.has(_active_window):
+		return
+	var ids := _windows.keys()
+	_active_window = str(ids.back()) if not ids.is_empty() else ""
 
 
 func _button_style(colour: Color) -> StyleBoxFlat:

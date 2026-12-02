@@ -1,25 +1,22 @@
-; Vera Bishop avatar host — run with:
-;   python -m vera_bishop.limbs.godot_server --ticks 300
-; then open this project in Godot 4 and press Play.
-;
-; The body is the wardrobe rig, extended with jaw, eye, brow, lip and finger
-; bones by vera_bishop/tools/extend_rig.py. Nothing in this project decides
-; what Vera does: frames arrive on a loopback socket and are applied.
+; StitchReaperOS shell host.
+; The canonical Vera body is still res://main.tscn; the OS chrome lives in res://os/.
+; Run the session with: make session
 
 config_version=5
 
 [application]
 
-config/name="Vera Bishop Avatar"
-config/description="Vera's body. She decides; vera_avatar.gd applies the frame."
-run/main_scene="res://main.tscn"
+config/name="StitchReaperOS"
+config/description="StitchReaperOS session shell over the existing Vera body."
+run/main_scene="res://os/scenes/session.tscn"
 config/features=PackedStringArray("4.3", "GL Compatibility")
 
 [display]
 
-window/size/viewport_width=960
-window/size/viewport_height=540
+window/size/viewport_width=1280
+window/size/viewport_height=720
 window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
 
 [physics]
 

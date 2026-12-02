@@ -6,8 +6,8 @@
 [node name="VeraWindow" type="Control"]
 custom_minimum_size = Vector2(480, 280)
 layout_mode = 3
-offset_right = 960.0
-offset_bottom = 600.0
+offset_right = 620.0
+offset_bottom = 650.0
 script = ExtResource("1_window")
 
 [node name="WindowFrame" type="Panel" parent="."]

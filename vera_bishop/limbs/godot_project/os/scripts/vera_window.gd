@@ -16,7 +16,7 @@ var window_id: String = ""
 
 var _status_label: Label
 var _body_label: Label
-var _detail: RichTextLabel
+var _detail: Label
 var _answer: RichTextLabel
 var _query: LineEdit
 var _ask: Button
@@ -38,8 +38,7 @@ func _ready() -> void:
 
 
 func set_window_title(title: String) -> void:
-	if frame.has_method("set_title"):
-		frame.set_title(title)
+	frame.set_title(title)
 
 
 func apply_summary(summary: Dictionary) -> void:
@@ -82,6 +81,28 @@ func status_text() -> String:
 
 func detail_text() -> String:
 	return _detail.text if _detail != null else ""
+
+
+func detail_fits() -> bool:
+	if _detail == null:
+		return false
+	return _detail.get_visible_line_count() >= _detail.get_line_count()
+
+
+func detail_line_counts() -> Vector2i:
+	if _detail == null:
+		return Vector2i.ZERO
+	return Vector2i(_detail.get_visible_line_count(), _detail.get_line_count())
+
+
+func detail_geometry() -> Dictionary:
+	if _detail == null:
+		return {}
+	return {
+		"size": _detail.size,
+		"line_height": _detail.get_line_height(),
+		"lines": detail_line_counts(),
+	}
 
 
 func answer_text() -> String:
@@ -164,12 +185,11 @@ func _build() -> void:
 	status_heading.add_theme_font_size_override("font_size", 10)
 	column.add_child(status_heading)
 
-	_detail = RichTextLabel.new()
-	_detail.bbcode_enabled = false
-	_detail.scroll_active = true
-	_detail.custom_minimum_size = Vector2(0, 92)
-	_detail.add_theme_color_override("default_color", Color(0.78, 0.74, 0.85))
-	_detail.add_theme_font_size_override("normal_font_size", 12)
+	_detail = Label.new()
+	_detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_detail.custom_minimum_size = Vector2(0, 160)
+	_detail.add_theme_color_override("font_color", Color(0.78, 0.74, 0.85))
+	_detail.add_theme_font_size_override("font_size", 12)
 	column.add_child(_detail)
 
 	var answer_heading := Label.new()
@@ -181,7 +201,7 @@ func _build() -> void:
 	_answer = RichTextLabel.new()
 	_answer.bbcode_enabled = false
 	_answer.scroll_active = true
-	_answer.custom_minimum_size = Vector2(0, 130)
+	_answer.custom_minimum_size = Vector2(0, 100)
 	_answer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_answer.add_theme_color_override("default_color", Color(0.86, 0.82, 0.92))
 	_answer.add_theme_font_size_override("normal_font_size", 13)

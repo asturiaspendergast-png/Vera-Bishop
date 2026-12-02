@@ -4,7 +4,11 @@ One runnable system instead of ninety-one folders. Vera perceives through five
 senses, keeps a memory she cannot silently rewrite, decides one thing per tick,
 moves an avatar to do it, and answers you at a StitchRIP prompt.
 
-Working copy **5.2.22** (`VERSION`, `CHANGELOG.md`); `v5.2.0/vera_bishop/` is the
+**Project detail.** Work is sequenced from
+[documentation/00_MASTER_PLAN.md](../documentation/00_MASTER_PLAN.md); Vera's volume is
+[V03](../documentation/volumes/V03_VERA_BISHOP/V03.00_ROADMAP.md).
+
+Working copy **5.2.54** (`VERSION`, `CHANGELOG.md`); `v5.2.0/vera_bishop/` is the
 frozen release of 2026-10-24 and stays byte-identical for diffing.
 
 ```
@@ -13,7 +17,7 @@ python -m vera_bishop.leaves.terminal_demo --ticks 20  # watch her think
 python -m vera_bishop.leaves.stitchrip                 # talk to her in StitchRIP
 python -m vera_bishop.limbs.godot_server --ticks 300   # drive the Godot avatar
 python -m vera_bishop.tools.godot_live_check           # prove the avatar moved
-python -m unittest discover -s vera_bishop/tests -t .  # 545 tests, 5 skipped
+python -m unittest discover -s vera_bishop/tests -t .  # 718 tests, 5 skipped (2026-11-17)
 python -m vera_bishop.tools.mirror_check               # is split_repos/vera-bishop still a copy?
 
 The Godot project is `limbs/godot_project/` — open it in Godot 4.3+ and press
@@ -22,12 +26,13 @@ Play. Start `godot_server` first: the bridge connects once, in `_ready`.
 
 `split_repos/vera-bishop` carries a copy of this package so the core can be
 worked on in its own repository. That copy is compared file by file with
-SHA-256 on every suite run (`tests/test_mirror.py`), ignoring only
-`__pycache__` and `*.pyc`. `python -m vera_bishop.tools.mirror_check` is
-read-only, exits 1, and names every differing, missing or extra path;
-`--apply` copies this package over the mirror and re-checks. A standalone
-checkout of the split repository has no workspace beside it, so the comparison
-skips there and states why.
+SHA-256 on every suite run (`tests/test_mirror.py`), comparing tracked source and
+ignoring generated `__pycache__`, `*.pyc` and the one Godot `.godot` cache.
+`python -m vera_bishop.tools.mirror_check` is read-only, exits 1, and names every
+differing, missing or extra path; `--apply` copies tracked source over the mirror
+and re-checks, so untracked work-in-progress is not copied. A standalone checkout
+of the split repository has no workspace beside it, so the comparison skips
+there and states why.
 
 At the StitchRIP prompt: `vera status`, `vera tick 3`, `vera look`, `vera mood`,
 `qaz status`, `qaz next`, `qaz say TEXT`, `qaz done LESSON` — QAZ teaches from
@@ -288,15 +293,18 @@ the model had no normals and no UVs, so Godot's LOD and tangent generation
 errored on every one of 514 primitives. `extend_rig` now writes area-weighted
 normals and a planar UV set.
 
-**What has not been seen** is a rendered frame. There is no display or X server
-here, so material, lighting and shading are unverified; the engine ran with its
-dummy renderer. Two honest limits also follow from the asset: blinking is an
-eye-and-lash squash, not a lid, because the model has no lid geometry; and
+**What has now been seen** is a rendered frame. The 2026-11-07 StitchReaperOS
+visual pass renders Vera upright in the shell at 1280×720 under Xvfb and Mesa
+`llvmpipe`; it exposed the model's Z-up orientation and the fix is a −90° X
+rotation in `vera_avatar.gd`. Materials, lighting and static composition are
+verified at that framing. Two honest limits still follow from the asset: blinking
+is an eye-and-lash squash, not a lid, because the model has no lid geometry; and
 fingers have one bone each, so the three joints of a digit fold together —
 `pip` and `dip` are recorded as intent-only rather than pretended.
 
 Mapping note: the sandbox is 2-D (x, y), Godot is 3-D and Y-up, so her `y`
-becomes Godot's `z`, and the importer corrects the model's own Z-up.
+becomes Godot's `z`. The GLB itself is Z-up; the importer does not correct it,
+so the renderer applies the correction explicitly.
 
 ## Memory that is used, not counted
 
@@ -644,12 +652,13 @@ cannot be checked is a wish.
 
 ## What is honestly not done
 
-* **No rendered frame.** The project runs headless under Godot 4.3 and the
-  probe reads bones back out of the scene. As of 2026-10-28 that run passes
-  (200 frames, four poses, 2.06 units moved, jaw 7.7°, 148 arrivals, a palette
-  light — CHANGELOG 5.2.22), but there is still no display here, so materials,
-  lighting, shadows and cloth intersections are unverified. Nothing in this
-  README claims a screenshot that was never taken.
+* **A live motion window exists, but not a cloth review.** The 2026-11-07 shell
+  pass renders seven 1280×720 static frames and verifies the upright body,
+  materials, lighting, shadows and login composition at that framing. The
+  2026-11-17 live set adds a 6.6-second sample: 13 samples, 17 bridge frames,
+  1.70 units of movement and four poses, with four captures. Two late captures
+  are occluded by a room pillar. The set still has no cloth simulation to
+  review and cannot judge GPU rendering quality on Mesa `llvmpipe`.
 * **The face is approximate.** Blink is a scale on the eye bone; the brows and
   lip corners translate by millimetres. There is no eyelid mesh, no tongue and
   no jaw bone in the original asset — the jaw exists only because the extension
@@ -676,15 +685,18 @@ cannot be checked is a wish.
   wrong offset would pass it. The converter therefore also holds the formula
   against published fixed points (0 °C = 32 °F, 100 °C = 212 °F, −40 °C = −40 °F,
   0 °C = 273.15 K). `−40 °C = −40 °F` comes out with no residue at all.
-* **The Godot body is the wardrobe character, not a rendered proof.**
+* **The Godot body is the wardrobe character, with a static rendered proof.**
   `limbs/godot_project` carries `vera_sorceress.glb` with the jaw, eye, brow,
-  lip and finger bones added by `tools/extend_rig.py`; the pose is solved fromher anatomy and 39 bone rotations cross the bridge. Godot 4.3.stable was run
+  lip and finger bones added by `tools/extend_rig.py`; the pose is solved from her
+  anatomy and 39 bone rotations cross the bridge. Godot 4.3.stable   was run
   headless against her loop on 2026-10-28: 200 frames, four distinct poses, 2.06
   units moved, chest swing 1.2°, jaw swing 7.7°, 148 arrivals, subtitles set and
   a `self_image` light — measured by `python -m vera_bishop.tools.godot_live_check
-  --ticks 200`, exit 0. No frame has been rendered: there is no display here, so
-  materials, lighting and cloth intersections are unverified. Headless is a
-  behavioural proof, not a visual one.
+  --ticks 200`, exit 0. The 2026-11-07 display pass adds seven 1280×720 static
+  frames; the 2026-11-17 live pass adds a 6.6-second motion window (13 samples,
+  17 frames, four poses). Neither verifies cloth intersections or cloth quality:
+  the shipping 39-bone model has no cloth/skirt simulation, and the live motion
+  captures ran on Mesa `llvmpipe` with two late frames occluded by a pillar.
 * **The older archive is only partly merged.** Consolidation (103), adaptation
   (105), association (106) and contradictions (108) have been rewritten into the
   live loop; checkpoints (107) and entity identity (109) remain unwired, parked

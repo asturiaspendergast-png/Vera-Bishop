@@ -1,5 +1,7 @@
 # Vera Bishop — version record
 
+> **Historical version record; not a planning authority.** Current planning: [documentation/00_MASTER_PLAN.md](../documentation/00_MASTER_PLAN.md).
+
 Every entry states what changed, what proves it, and what it supersedes. A
 version that only says "improvements" is not a version.
 

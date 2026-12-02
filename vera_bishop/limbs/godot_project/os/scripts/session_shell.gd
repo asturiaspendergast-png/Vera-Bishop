@@ -11,10 +11,12 @@ var _boot_finished := false
 var _boot_intent_sent := false
 var _qaz_hint_sequence := 0
 var _qaz_error_window := ""
+var last_close_result: Dictionary = {}
 
 
 func _ready() -> void:
 	client.state_received.connect(_on_state)
+	client.close_result_received.connect(_on_close_result)
 	client.terminal_frame.connect(_on_frame)
 	client.qaz_scope_received.connect(_on_qaz_scope)
 	client.qaz_pathway_received.connect(_on_qaz_pathway)
@@ -43,6 +45,8 @@ func _ready() -> void:
 	desktop.close_requested.connect(_on_close)
 	desktop.input_received.connect(_on_input)
 	desktop.move_received.connect(_on_move)
+	desktop.resize_received.connect(_on_resize)
+	desktop.terminal_grid_resized.connect(_on_terminal_resize)
 	desktop.logout_requested.connect(_on_logout)
 	_show("booting")
 	client.connect_to_session()
@@ -68,6 +72,10 @@ func _on_state(state: Dictionary) -> void:
 		login.visible = true
 	elif phase == "exiting":
 		get_tree().quit()
+
+
+func _on_close_result(result: Dictionary) -> void:
+	last_close_result = result.duplicate(true)
 
 
 func _on_frame(frame: Dictionary) -> void:
@@ -220,6 +228,16 @@ func _on_input(window: String, data: PackedByteArray) -> void:
 
 func _on_move(window: String, x: int, y: int) -> void:
 	client.send_intent("move", {"window": window, "x": x, "y": y})
+
+
+func _on_resize(window: String, x: int, y: int, w: int, h: int) -> void:
+	client.send_intent("resize", {
+		"window": window, "x": x, "y": y, "w": w, "h": h,
+	})
+
+
+func _on_terminal_resize(window: String, rows: int, cols: int) -> void:
+	client.send_resize(window, rows, cols)
 
 
 func _on_logout() -> void:

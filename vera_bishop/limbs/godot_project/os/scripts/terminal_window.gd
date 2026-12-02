@@ -5,6 +5,7 @@ extends Control
 signal closed(window: String)
 signal input_sent(window: String, data: PackedByteArray)
 signal moved(window: String, x: int, y: int)
+signal grid_resized(window: String, rows: int, cols: int)
 
 var window_id: String = ""
 
@@ -16,12 +17,11 @@ func _ready() -> void:
 	frame.closed.connect(_on_closed)
 	frame.moved.connect(_on_moved)
 	view.input.connect(_on_input)
-	view.grab_focus()
+	view.grid_resized.connect(_on_grid_resized)
 
 
 func set_window_title(title: String) -> void:
-	if frame.has_method("set_title"):
-		frame.set_title(title)
+	frame.set_title(title)
 
 
 func apply_frame(frame_data: Dictionary) -> void:
@@ -38,3 +38,7 @@ func _on_input(data: PackedByteArray) -> void:
 
 func _on_moved(x: int, y: int) -> void:
 	moved.emit(window_id, x, y)
+
+
+func _on_grid_resized(rows: int, cols: int) -> void:
+	grid_resized.emit(window_id, rows, cols)

@@ -2,3 +2,6 @@ __pycache__/
 *.pyc
 .pytest_cache/
 .DS_Store
+
+# Generated session boot frames (not source).
+vera_bishop/limbs/godot_project/os/assets/boot/

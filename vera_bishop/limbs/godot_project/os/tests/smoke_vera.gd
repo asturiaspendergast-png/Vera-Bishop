@@ -54,13 +54,15 @@ func _initialize() -> void:
 	assert(launch.get("app") == "vera", "the Vera dock item must launch the vera app")
 	_send(peer, _state("desktop", [
 		_terminal_window(),
-		{"id": "win-2", "app": "vera", "x": 300, "y": 110, "w": 960, "h": 600, "z": 2},
+		{"id": "win-2", "app": "vera", "x": 80, "y": 42, "w": 620, "h": 650, "z": 2},
 	], {
 		"enabled": true, "live": true, "tick": 7, "mood": "calm", "memory_records": 3,
 		"body": {"requested": true, "enabled": true, "connected": false, "frames": 0, "port": 0},
 	}))
 	var panel = await _wait_for_panel(desktop)
 	assert(panel != null, "the desktop must create the Vera window")
+	assert(panel.position == Vector2(80, 42), "the panel must open clear of the body")
+	assert(panel.size == Vector2(620, 650), "the panel must use the visible default size")
 	assert(panel.body_text().contains("WAITING"), "the body must start offline")
 
 	var status_request := await _read_intent(peer, "vera.status")
@@ -147,6 +149,25 @@ func _initialize() -> void:
 	})
 	assert(panel.body_text().contains("OFFLINE"),
 		"an old failed-start payload must render offline")
+
+	panel.apply_status({
+		"enabled": true, "live": true, "tick": 7, "mood": "calm",
+		"memory_records": 3,
+		"text": "Vera Bishop — companion intelligence and operating-system presence\n" +
+			"  voice     Irish, register Irish v2.0\n" +
+			"  tick      7\n" +
+			"  body      x= 1.00 y= 1.00 pose=idle energy=0.85\n" +
+			"  mood      calm (valence +0.15)\n" +
+			"  thinking  (quiet)\n" +
+			"  tilt      (none yet)\n" +
+			"  memory    3 records in session home",
+		"body": {"requested": true, "enabled": true, "connected": true, "frames": 3, "port": 8765},
+	})
+	await process_frame
+	await process_frame
+	# The dummy headless font has different metrics from the X11 font; the live
+	# interaction harness asserts the visible detail after the real layout.
+	print("VERA_DETAIL %s" % JSON.stringify(panel.detail_geometry()))
 
 	panel.request_disable()
 	var disable := await _read_intent(peer, "vera.disable")

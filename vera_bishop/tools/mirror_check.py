@@ -8,13 +8,13 @@ that stops drift is running the copy again, which is a memory, and memory fails.
     python -m vera_bishop.tools.mirror_check --apply  # mirror this package, then re-check
 
 Both modes compare tracked source files by SHA-256. They ignore ``__pycache__``,
-``*.pyc`` and the Godot editor's generated ``.godot`` directory at its one real
-path. Exit status is 0 when the trees match, 1 when they differ (every differing,
-missing and extra path is printed), and 2 when there is no mirror to compare
-against or the destination is not safe to write. Stage a new source file before
-syncing it; ``--apply`` copies tracked source, not local work-in-progress. Review
-drift before using ``--apply``; it is a copy operation, not a substitute for
-reviewing source changes.
+``*.pyc`` and generated state at its real paths: the Godot editor's ``.godot``
+directory and the session boot frames under ``os/assets/boot``. Exit status is 0
+when the trees match, 1 when they differ (every differing, missing and extra path
+is printed), and 2 when there is no mirror to compare against or the destination
+is not safe to write. Stage a new source file before syncing it; ``--apply``
+copies tracked source, not local work-in-progress. Review drift before using
+``--apply``; it is a copy operation, not a substitute for reviewing source changes.
 
 This lives inside the package rather than in ``scripts/`` on purpose: the package
 is what gets mirrored, so both repositories carry the checker and the split
@@ -41,9 +41,12 @@ PACKAGE_ROOT = Path(__file__).resolve().parents[1]
 MIRROR_ROOT = PACKAGE_ROOT.parent / "split_repos" / "vera-bishop"
 MIRROR_PACKAGE = MIRROR_ROOT / "vera_bishop"
 
-#: Generated state is not source. This is path-specific on purpose: a directory
-#: named ``.godot`` elsewhere could be real source and must not disappear.
-GODOT_STATE_DIRECTORY = Path("limbs/godot_project/.godot")
+#: Generated state is not source. These paths are exact on purpose: a directory
+#: with the same name elsewhere could be real source and must not disappear.
+GENERATED_DIRECTORIES = frozenset({
+    Path("limbs/godot_project/.godot"),
+    Path("limbs/godot_project/os/assets/boot"),
+})
 IGNORED_DIRECTORY_NAMES = frozenset({"__pycache__"})
 IGNORED_SUFFIXES = frozenset({".pyc"})
 
@@ -57,7 +60,10 @@ def _is_ignored(relative: Path) -> bool:
         return True
     if relative.suffix in IGNORED_SUFFIXES:
         return True
-    return relative == GODOT_STATE_DIRECTORY or GODOT_STATE_DIRECTORY in relative.parents
+    return any(
+        relative == directory or directory in relative.parents
+        for directory in GENERATED_DIRECTORIES
+    )
 
 
 def _digest(path: Path) -> str:

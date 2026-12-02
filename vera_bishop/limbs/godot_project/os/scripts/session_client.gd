@@ -3,6 +3,7 @@ extends Node
 ## intents and terminal bytes, and emits the state/frame messages it receives.
 
 signal state_received(state: Dictionary)
+signal close_result_received(result: Dictionary)
 signal terminal_frame(frame: Dictionary)
 signal qaz_scope_received(message: Dictionary)
 signal qaz_pathway_received(message: Dictionary)
@@ -133,6 +134,8 @@ func _handle(message: Dictionary) -> void:
 	var kind := str(message.get("type", ""))
 	if kind == "state":
 		state_received.emit(message)
+	elif kind == "close.result":
+		close_result_received.emit(message)
 	elif kind == "terminal.frame":
 		terminal_frame.emit(message)
 	elif kind == "qaz.scope":

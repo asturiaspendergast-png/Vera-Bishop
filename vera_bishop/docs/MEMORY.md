@@ -352,6 +352,6 @@ python -m vera_bishop.tools.consolidation_probe --ticks 60       # repetition an
 python -m vera_bishop.tools.point_trust_probe                    # true → false → objection → reverified
 python -m vera_bishop.tools.tick_commit_probe                    # a cut-short apply and its recovery
 python -m vera_bishop.tools.wiring_probe --ticks 40              # the three wired engines + restart
-python -m unittest discover -s vera_bishop/tests -t .            # 545 tests, OK, 5 skipped (2026-10-28)
+python -m unittest discover -s vera_bishop/tests -t .            # 718 tests, OK, 5 skipped (2026-11-17)
 python -m vera_bishop.tools.godot_live_check                     # needs GODOT_BIN; not run this pass
 ```
